@@ -95,24 +95,74 @@ def save_inquiry(sender, data):
     return record
 
 
-def send_messenger(recipient_id, text):
-    """Send a text message with Menu / Talk to human quick replies.
+SERVICE_BUTTONS = [
+    ("Scholarships", "SCHOLARSHIP"),
+    ("Admissions", "ADMISSIONS"),
+    ("Visa Help", "VISA"),
+    ("CV & Documents", "CV"),
+    ("Study Abroad", "ABROAD"),
+    ("Courses", "COURSES"),
+    ("Other", "OTHER"),
+    ("Talk to human", "HUMAN"),
+]
 
-    In demo mode (no token) just log it, so local tests never send
-    anything to a real person.
+SERVICE_TOPICS = {
+    "scholarship": "Scholarships",
+    "admissions": "Admissions",
+    "visa": "Visa Help",
+    "cv": "CV & Documents",
+    "abroad": "Study Abroad",
+    "courses": "Courses",
+}
+
+
+def service_quick_replies():
+    return [
+        {"content_type": "text", "title": title, "payload": payload}
+        for title, payload in SERVICE_BUTTONS
+    ]
+
+
+def welcome_text(lang):
+    if lang == "so":
+        return (
+            "Ku soo dhawoow Gurmad Educational Hub! ⭐ Your Future, Our Guidance\n\n"
+            "Waxaan ka caawinnaa ardayda deeqaha waxbarasho, oggolaanshaha "
+            "jaamacadaha, fiisaha, CV iyo dukumentiyada, waxbarasho dibadda, "
+            "iyo koorsooyinka.\n\n"
+            "Fadlan dooro adeeg hoose, ama taabo Other haddii aad u baahan "
+            "tahay wax kale."
+        )
+    return (
+        "Welcome to Gurmad Educational Hub! ⭐ Your Future, Our Guidance\n\n"
+        "We help students with scholarships, university admissions, visas, "
+        "CV and documents, study abroad, and courses.\n\n"
+        "Please choose a service below, or tap Other if you need something else."
+    )
+
+
+def send_messenger(recipient_id, text):
+    """Send a text message with quick replies.
+
+    The greeting uses the service buttons; every other message uses
+    Menu / Talk to human. In demo mode (no token) just log it, so
+    local tests never send anything to a real person.
     """
     if not PAGE_ACCESS_TOKEN:
         print(f"[DEMO - not sent to {recipient_id}] {text}")
         return {"demo": True}
+    state = sessions.get(recipient_id, {})
+    qr = state.pop("qr", None)
+    quick_replies = service_quick_replies() if qr == "services" else [
+        {"content_type": "text", "title": "Menu", "payload": "MENU"},
+        {"content_type": "text", "title": "Talk to human", "payload": "HUMAN"},
+    ]
     url = "https://graph.facebook.com/v19.0/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
         "message": {
             "text": text[:2000],
-            "quick_replies": [
-                {"content_type": "text", "title": "Menu", "payload": "MENU"},
-                {"content_type": "text", "title": "Talk to human", "payload": "HUMAN"},
-            ],
+            "quick_replies": quick_replies,
         },
     }
     resp = requests.post(
@@ -191,8 +241,27 @@ def handle_message(sender, text):
     state = sessions.get(sender, {"step": "menu"})
 
     if low in ("menu", "get_started", "hi", "hello", "salaam", "salaamu caleykum", "start", "0"):
-        sessions[sender] = {"step": "menu"}
-        return menu_text(lang)
+        # New flow Yasin asked for on 2026-10-28: welcome first, then
+        # service buttons, then capture short info after a service tap.
+        sessions[sender] = {"step": "menu", "qr": "services"}
+        return welcome_text(lang)
+
+    if low in SERVICE_TOPICS:
+        # A service button tap: give the short service answer, then
+        # capture short info (name, then a short description).
+        answer = faq_answer(low, "en")
+        topic = SERVICE_TOPICS[low]
+        sessions[sender] = {"step": "awaiting_name", "topic": topic}
+        if answer:
+            return (
+                f"{answer}\n\n"
+                "To follow up on this, please send your name."
+            )
+        return "Please send your name so the team can follow up."
+
+    if low == "other":
+        sessions[sender] = {"step": "awaiting_name", "topic": "Other"}
+        return "Please send your name and, next, a short description of what you need."
 
     if low in ("human", "qof", "shaqaale", "agent", "talk to human", "la hadal qof"):
         save_inquiry(sender, {"topic": "human_handover", "human_handover": True})
