@@ -49,6 +49,11 @@ PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 BOT_PROFILE = os.environ.get("BOT_PROFILE", "gurmad").strip().lower()
+PAGE_ID = os.environ.get("PAGE_ID", "")
+# Public lead-magnet code/link sent by DM when someone comments CODE.
+# These are public marketing values, not secrets; override in Render env.
+LEAD_CODE = os.environ.get("LEAD_CODE", "VF3X6H")
+LEAD_LINK = os.environ.get("LEAD_LINK", "https://teamily.ai/i/VF3X6H")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "data", "inquiries.jsonl")
 
@@ -71,6 +76,23 @@ def load_knowledge():
 
 
 KNOWLEDGE = load_knowledge()
+
+def load_campaigns():
+    path = os.path.join(BASE_DIR, "knowledge", "campaigns.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {str(k).upper(): v for k, v in json.load(f).items()}
+    except Exception:
+        return {}
+
+CAMPAIGNS = load_campaigns()
+
+def campaign_for_text(text):
+    words = re.findall(r"[A-Za-z]+", (text or "").upper())
+    for word in words:
+        if word in CAMPAIGNS:
+            return word, CAMPAIGNS[word]
+    return None, None
 
 
 def detect_language(text):
@@ -219,6 +241,51 @@ def send_messenger(recipient_id, text):
     return resp.json()
 
 
+seen_comment_ids = set()
+
+def lead_dm_text():
+    return (
+        "Salaam! Waad ku mahadsan tahay comment-kaaga.\n\n"
+        "Ku soo biir Teamily AI — 1 bil oo PLUS ah oo bilaash ah "
+        "(ardaydu waa 2 bilood haddii ay education verification sameeyaan).\n\n"
+        f"Link: {LEAD_LINK}\n"
+        f"Code: {LEAD_CODE}\n\n"
+        "Gurmad Technology — Technology made practical."
+    )
+
+def send_private_reply(comment_id, text):
+    """DM the commenter via Meta private replies (one per comment)."""
+    if not PAGE_ACCESS_TOKEN:
+        print(f"[DEMO private reply to comment {comment_id}] {text}")
+        return {"demo": True}
+    url = f"https://graph.facebook.com/v19.0/{comment_id}/private_replies"
+    resp = requests.post(url, params={"access_token": PAGE_ACCESS_TOKEN},
+                         json={"message": text[:2000]}, timeout=20)
+    resp.raise_for_status()
+    return resp.json()
+
+def handle_feed_change(change):
+    """Comment CODE on a Page post -> automatic DM with link/code."""
+    if change.get("field") != "feed":
+        return None
+    value = change.get("value", {}) or {}
+    if value.get("item") != "comment" or value.get("verb") != "add":
+        return None
+    comment_id = value.get("comment_id", "")
+    message = (value.get("message") or "").strip()
+    from_id = str((value.get("from") or {}).get("id", ""))
+    if not comment_id or comment_id in seen_comment_ids:
+        return None
+    if PAGE_ID and from_id == str(PAGE_ID):
+        return None  # never DM ourselves for the Page's own comments
+    keyword, dm_text = campaign_for_text(message)
+    if not keyword:
+        return None
+    seen_comment_ids.add(comment_id)
+    result = send_private_reply(comment_id, dm_text)
+    print(f"[comment {keyword}] comment={comment_id} from={from_id} result={result}")
+    return result
+
 def menu_text(lang):
     items = KNOWLEDGE.get("menu", [])
     lines = []
@@ -299,6 +366,10 @@ def handle_message(sender, text):
     low = text.lower()
     lang = detect_language(text)
     state = sessions.get(sender, {"step": "menu"})
+
+    keyword, dm_text = campaign_for_text(text)
+    if keyword:
+        return dm_text
 
     if low in ("menu", "get_started", "hi", "hello", "salaam", "salaamu caleykum", "start", "0"):
         # New flow Yasin asked for on 2026-10-28: welcome first, then
@@ -397,6 +468,8 @@ def receive_webhook():
         return jsonify({"status": "ignored"}), 200
     try:
         for entry in data.get("entry", []):
+            for change in entry.get("changes", []):
+                handle_feed_change(change)
             for event in entry.get("messaging", []):
                 sender = event.get("sender", {}).get("id", "")
                 message = event.get("message", {})
