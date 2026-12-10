@@ -95,35 +95,79 @@ def save_inquiry(sender, data):
     return record
 
 
-SERVICE_BUTTONS = [
-    ("Scholarships", "SCHOLARSHIP"),
-    ("Admissions", "ADMISSIONS"),
-    ("Visa Help", "VISA"),
-    ("CV & Documents", "CV"),
-    ("Study Abroad", "ABROAD"),
-    ("Courses", "COURSES"),
-    ("Other", "OTHER"),
-    ("Talk to human", "HUMAN"),
-]
-
-SERVICE_TOPICS = {
-    "scholarship": "Scholarships",
-    "admissions": "Admissions",
-    "visa": "Visa Help",
-    "cv": "CV & Documents",
-    "abroad": "Study Abroad",
-    "courses": "Courses",
+SERVICE_BUTTONS_BY_PROFILE = {
+    "hub": [
+        ("Scholarships", "SCHOLARSHIP"),
+        ("Admissions", "ADMISSIONS"),
+        ("Visa Help", "VISA"),
+        ("CV & Documents", "CV"),
+        ("Study Abroad", "ABROAD"),
+        ("Courses", "COURSES"),
+        ("Other", "OTHER"),
+        ("Talk to human", "HUMAN"),
+    ],
+    "gurmad": [
+        ("AI Courses", "COURSES"),
+        ("Business Solutions", "BUSINESS"),
+        ("WhatsApp Bots", "WHATSAPP_BOTS"),
+        ("Websites & Software", "WEBSITES"),
+        ("Other", "OTHER"),
+        ("Talk to human", "HUMAN"),
+    ],
 }
+
+SERVICE_TOPICS_BY_PROFILE = {
+    "hub": {
+        "scholarship": "Scholarships",
+        "admissions": "Admissions",
+        "visa": "Visa Help",
+        "cv": "CV & Documents",
+        "abroad": "Study Abroad",
+        "courses": "Courses",
+    },
+    "gurmad": {
+        "courses": "AI Courses",
+        "business": "Business Solutions",
+        "whatsapp_bots": "WhatsApp Bots",
+        "websites": "Websites & Software",
+    },
+}
+
+
+def service_buttons():
+    return SERVICE_BUTTONS_BY_PROFILE.get(BOT_PROFILE, SERVICE_BUTTONS_BY_PROFILE["gurmad"])
+
+
+def service_topics():
+    return SERVICE_TOPICS_BY_PROFILE.get(BOT_PROFILE, {})
 
 
 def service_quick_replies():
     return [
         {"content_type": "text", "title": title, "payload": payload}
-        for title, payload in SERVICE_BUTTONS
+        for title, payload in service_buttons()
     ]
 
 
 def welcome_text(lang):
+    if BOT_PROFILE == "gurmad":
+        if lang == "so":
+            return (
+                "Ku soo dhawoow Gurmad Technology! ⭐ Technology made practical\n\n"
+                "Waxaan bixinnaa tababar AI, xalal ganacsi, WhatsApp bots, "
+                "websites iyo software, dugsiyada, isbitaalada iyo "
+                "ganacsiyada yaryar.\n\n"
+                "Fadlan dooro adeeg hoose, ama taabo Other haddii aad u "
+                "baahan tahay wax kale."
+            )
+        return (
+            "Welcome to Gurmad Technology! ⭐ Technology made practical\n\n"
+            "We provide AI training, business solutions, WhatsApp bots, "
+            "websites and software for schools, hospitals and small "
+            "businesses.\n\n"
+            "Please choose a service below, or tap Other if you need "
+            "something else."
+        )
     if lang == "so":
         return (
             "Ku soo dhawoow Gurmad Educational Hub! ⭐ Your Future, Our Guidance\n\n"
@@ -200,6 +244,22 @@ def faq_answer(text, lang):
     return None
 
 
+def service_answer(key, lang):
+    """Short answer for a service-button tap, from the knowledge file."""
+    if BOT_PROFILE == "gurmad":
+        menu_by_key = {
+            "courses": "Courses",
+            "business": "Business solutions",
+            "whatsapp_bots": "WhatsApp bots for businesses",
+            "websites": "Websites & Software",
+        }
+        label = menu_by_key.get(key)
+        for item in KNOWLEDGE.get("menu", []):
+            if item.get("label") == label:
+                return item.get("answer_so") if lang == "so" and item.get("answer_so") else item.get("answer_en", "")
+    return faq_answer(key, lang)
+
+
 def ai_answer(text, lang):
     if not OPENAI_API_KEY:
         return None
@@ -246,11 +306,11 @@ def handle_message(sender, text):
         sessions[sender] = {"step": "menu", "qr": "services"}
         return welcome_text(lang)
 
-    if low in SERVICE_TOPICS:
+    if low in service_topics():
         # A service button tap: give the short service answer, then
         # capture short info (name, then a short description).
-        answer = faq_answer(low, "en")
-        topic = SERVICE_TOPICS[low]
+        answer = service_answer(low, lang)
+        topic = service_topics()[low]
         sessions[sender] = {"step": "awaiting_name", "topic": topic}
         if answer:
             return (

@@ -1,0 +1,90 @@
+{
+  "business_name": "Gurmad Technology",
+  "email": "gurmad@gurmadtechnology.online",
+  "faqs": [
+    {
+      "answer_en": "Prices depend on the course or service and are confirmed by the team before quoting. Please send your name and what you need, and the team will reply with the current price.",
+      "answer_so": "Qiimuhu wuxuu ku xiran yahay koorsada ama adeegga, kooxda ayaa xaqiijisa ka hor inta aan la sheegin. Fadlan soo dir magacaaga iyo waxaad u baahan tahay, kooxda ayaa kuu soo diri doonta qiimaha hadda.",
+      "keywords": [
+        "price",
+        "cost",
+        "qiimaha",
+        "qiimo",
+        "lacag",
+        "kharash",
+        "fee"
+      ]
+    },
+    {
+      "answer_en": "Gurmad Technology is based in Garowe, Puntland, Somalia. Website: https://gurmadtechnology.online, email: gurmad@gurmadtechnology.online.",
+      "answer_so": "Gurmad Technology waxay ku taallaa Garowe, Puntland, Somalia. Website: https://gurmadtechnology.online, email: gurmad@gurmadtechnology.online.",
+      "keywords": [
+        "where",
+        "location",
+        "address",
+        "halka",
+        "xagee",
+        "garowe"
+      ]
+    },
+    {
+      "answer_en": "AI Mastery: Tools, Agents & Intelligent Systems is an intensive 8-week program, 8-10 hours per week, from beginner to building practical AI workflows, connected applications, and simple AI agents. Graduation requires 70%, including a functional capstone.",
+      "answer_so": "AI Mastery waa barnaamij 8 toddobaad ah, 8-10 saacadood toddobaadkii, laga bilaabo bilowga ilaa dhisidda AI workflows, applications iyo agents. Qalin-jabintu waxay u baahan tahay 70%.",
+      "keywords": [
+        "ai mastery",
+        "mastery",
+        "course",
+        "koorso",
+        "training",
+        "tababar"
+      ]
+    },
+    {
+      "answer_en": "You can reach Gurmad Technology at https://gurmadtechnology.online or gurmad@gurmadtechnology.online. Or type 'human' here and the team will reply here.",
+      "answer_so": "Waxaad la xiriiri kartaa Gurmad Technology: https://gurmadtechnology.online ama gurmad@gurmadtechnology.online. Ama qor 'human' halkan, kooxda ayaa halkan kugu soo jawaabi doonta.",
+      "keywords": [
+        "contact",
+        "email",
+        "phone",
+        "la xiriir",
+        "xiriir"
+      ]
+    }
+  ],
+  "location": "Garowe, Puntland, Somalia",
+  "menu": [
+    {
+      "action": "answer",
+      "answer_en": "Our flagship course is AI Mastery: Tools, Agents & Intelligent Systems, an intensive 8-week program, 8-10 hours per week, from beginner level to building practical AI workflows, connected applications, and simple AI agents. Graduation requires 70%, including a functional capstone. Other courses include AI Essentials for Office Teams, No-Code / Low-Code Automation, AI Agents for Builders, Business AI Adoption for Leaders, and Digital Marketing Mastery. For current prices and start dates, please contact the team.",
+      "answer_so": "Koorsooyinkayaga ugu muhiimsan waa AI Mastery: Tools, Agents & Intelligent Systems, barnaamij 8 toddobaad ah, 8-10 saacadood toddobaadkii, laga bilaabo heerka bilowga ilaa dhisidda AI workflows, applications iyo agents fudud. Qalin-jabintu waxay u baahan tahay 70%, oo ay ku jirto capstone shaqeynaya. Koorsooyin kale waxaa ka mid ah AI Essentials, No-Code Automation, AI Agents for Builders, Business AI Adoption, iyo Digital Marketing Mastery. Qiimaha iyo taariikhda bilowga, fadlan la xiriir kooxda.",
+      "label": "Courses"
+    },
+    {
+      "action": "answer",
+      "answer_en": "Gurmad Technology builds practical AI and digital solutions for schools, hospitals, and small businesses: AI training, digital transformation, business software, and automation. Tell us your business type and the problem you want to solve, and the team will suggest a practical first step.",
+      "answer_so": "Gurmad Technology waxay dhistaa xalal AI iyo digital ah oo loogu talagalay dugsiyada, isbitaalada, iyo ganacsiyada yaryar: tababar AI, digital transformation, software ganacsi, iyo automation. Noo sheeg nooca ganacsigaaga iyo dhibaatada aad rabto inaad xalliso.",
+      "label": "Business solutions"
+    },
+    {
+      "action": "answer",
+      "answer_en": "Yes, Gurmad builds WhatsApp bots that answer FAQs, take bookings and inquiries, and hand over to a human. A basic bot answers FAQs and takes inquiries; an advanced bot adds flows, bookings, and AI answers. Prices are confirmed with each client before quoting, so please ask the team for a current quote.",
+      "answer_so": "Haa, Gurmad waxay dhistaa WhatsApp bots ka jawaaba su'aalaha caadiga ah, qaata ballamaha iyo codsiyada, kuna wareejiya qof. Bot aasaasi ah wuxuu ka jawaabaa FAQs; bot horumarsan wuxuu ku daraa flows, ballamo, iyo jawaabaha AI. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta ka hor inta aan la sheegin, fadlan weydii kooxda.",
+      "label": "WhatsApp bots for businesses"
+    },
+    {
+      "action": "answer",
+      "answer_en": "Gurmad Technology builds websites and practical software for schools, hospitals and small businesses, including AI and business automation. Tell us what you need built and the problem it should solve, and the team will suggest a practical first step. Prices are confirmed with each client before quoting.",
+      "answer_so": "Gurmad Technology waxay dhistaa websites iyo software wax ku ool ah oo loogu talagalay dugsiyada, isbitaalada iyo ganacsiyada yaryar, oo ay ku jiraan AI iyo business automation. Noo sheeg waxaad u baahan tahay in la dhiso iyo dhibaatada ay xallinayso, kooxda ayaa soo jeedin doonta tallaabo wax ku ool ah. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta ka hor inta aan la sheegin.",
+      "label": "Websites & Software"
+    },
+    {
+      "action": "inquiry",
+      "label": "Make an inquiry"
+    },
+    {
+      "action": "human",
+      "label": "Talk to a human"
+    }
+  ],
+  "website": "https://gurmadtechnology.online"
+}
