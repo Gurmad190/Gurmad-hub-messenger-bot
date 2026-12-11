@@ -226,6 +226,7 @@ def send_messenger(recipient_id, text):
     url = "https://graph.facebook.com/v19.0/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
+        "messaging_type": "RESPONSE",
         "message": {
             "text": text[:2000],
             "quick_replies": quick_replies,
@@ -237,6 +238,8 @@ def send_messenger(recipient_id, text):
         json=payload,
         timeout=20,
     )
+    if not resp.ok:
+        print(f"[send error] status={resp.status_code} body={resp.text[:1000]}")
     resp.raise_for_status()
     return resp.json()
 
@@ -262,6 +265,8 @@ def send_private_reply(comment_id, text):
     url = f"https://graph.facebook.com/v19.0/{comment_id}/private_replies"
     resp = requests.post(url, params={"access_token": PAGE_ACCESS_TOKEN},
                          json={"message": text[:2000]}, timeout=20)
+    if not resp.ok:
+        print(f"[private reply error] status={resp.status_code} body={resp.text[:1000]}")
     resp.raise_for_status()
     return resp.json()
 
