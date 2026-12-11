@@ -275,6 +275,9 @@ def handle_feed_change(change):
     if change.get("field") != "feed":
         return None
     value = change.get("value", {}) or {}
+    print(f"[feed] item={value.get('item')} verb={value.get('verb')} "
+          f"from={(value.get('from') or {}).get('id')} "
+          f"message={(value.get('message') or '')[:80]!r} keys={sorted(value.keys())}")
     if value.get("item") != "comment" or value.get("verb") != "add":
         return None
     comment_id = value.get("comment_id", "")
