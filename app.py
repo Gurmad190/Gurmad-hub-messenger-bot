@@ -242,6 +242,7 @@ def send_messenger(recipient_id, text):
 
 
 seen_comment_ids = set()
+seen_message_ids = set()
 
 def lead_dm_text():
     return (
@@ -468,14 +469,23 @@ def receive_webhook():
         return jsonify({"status": "ignored"}), 200
     try:
         for entry in data.get("entry", []):
+            print(f"[webhook] entry keys={sorted(entry.keys())}")
             for change in entry.get("changes", []):
                 handle_feed_change(change)
-            for event in entry.get("messaging", []):
+            # Real conversations may arrive on the standby channel when the
+            # Page Inbox is primary receiver; handle both, deduped by mid.
+            events = list(entry.get("messaging", [])) + list(entry.get("standby", []))
+            for event in events:
                 sender = event.get("sender", {}).get("id", "")
                 message = event.get("message", {})
                 # Never reply to our own echo messages.
                 if message.get("is_echo"):
                     continue
+                mid = message.get("mid", "")
+                if mid:
+                    if mid in seen_message_ids:
+                        continue
+                    seen_message_ids.add(mid)
                 if event.get("postback"):
                     text = event["postback"].get("payload", "")
                 elif message.get("quick_reply"):
@@ -483,6 +493,7 @@ def receive_webhook():
                 else:
                     text = message.get("text", "")
                 if sender and text:
+                    print(f"[webhook] message from={sender} text={text[:80]!r}")
                     reply = handle_message(sender, text)
                     send_messenger(sender, reply)
     except Exception as exc:
