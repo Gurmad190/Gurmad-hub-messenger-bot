@@ -304,7 +304,7 @@ def matching_keyword(text, keywords):
         keyword = str(raw_keyword).strip()
         if not keyword:
             continue
-        pattern = r"(?<!\\w)" + re.escape(keyword.casefold()) + r"(?!\\w)"
+        pattern = r"(?<!\w)" + re.escape(keyword.casefold()) + r"(?!\w)"
         if re.search(pattern, candidate):
             return keyword
     return None
