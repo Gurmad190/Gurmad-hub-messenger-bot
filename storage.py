@@ -5,9 +5,9 @@ SQLite is the zero-configuration local-development fallback.
 """
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import Boolean, DateTime, String, Text, create_engine, select
+from sqlalchemy import Boolean, DateTime, String, Text, create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -107,8 +107,20 @@ def get_campaign(post_id):
 
 
 def claim_event(event_id, event_type):
-    """Atomically claim an event. Completed or currently processing events are ignored."""
+    """Claim an event; recover abandoned processing claims after ten minutes."""
     with SessionLocal() as session:
+        existing = session.get(ProcessedEvent, event_id)
+        if existing:
+            if existing.status == "completed":
+                return False
+            created = existing.created_at
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - created
+            if age < timedelta(minutes=10):
+                return False
+            session.delete(existing)
+            session.commit()
         try:
             session.add(ProcessedEvent(
                 event_id=event_id, event_type=event_type, status="processing"
