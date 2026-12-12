@@ -36,16 +36,17 @@ from datetime import datetime, timezone
 
 import requests
 from flask import Flask, jsonify, request
-from storage import (
-    claim_event, complete_event, get_campaign, register_campaign,
-    release_event, storage_status,
-)
-
 try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
     pass
+
+# Import storage after dotenv so local DATABASE_URL settings are loaded first.
+from storage import (
+    claim_event, complete_event, get_campaign, register_campaign,
+    release_event, storage_status,
+)
 
 app = Flask(__name__)
 
@@ -341,7 +342,8 @@ def handle_feed_change(change):
     if not comment_id or not post_id:
         print("[feed] ignored: missing comment_id or post_id")
         return None
-    if PAGE_ID and from_id == str(PAGE_ID):
+    page_owner_id = str(PAGE_ID or post_id.split("_", 1)[0])
+    if page_owner_id and from_id == page_owner_id:
         return None  # never respond to the Page's own comments
 
     campaign = get_campaign(post_id)
@@ -556,8 +558,8 @@ def create_or_update_campaign():
     public_reply = str(payload.get("public_reply") or "").strip()
     active = payload.get("active", True)
 
-    if not post_id:
-        return jsonify({"error": "post_id is required"}), 400
+    if not post_id or len(post_id) > 160:
+        return jsonify({"error": "post_id is required and must be 160 characters or fewer"}), 400
     if not isinstance(keywords, list) or not keywords or len(keywords) > 20:
         return jsonify({"error": "keywords must be a list containing 1 to 20 words or phrases"}), 400
     clean_keywords = []
