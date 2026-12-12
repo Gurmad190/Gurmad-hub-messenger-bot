@@ -84,3 +84,20 @@ class FeedFetchTests(unittest.TestCase):
         finally:
             app.fetch_comment = orig_fetch
         self.assertIsNone(r)
+
+class WhatsAppTests(unittest.TestCase):
+    def test_whatsapp_menu_and_code(self):
+        self.assertIn("Gurmad Technology", app.whatsapp_reply_text("Hi"))
+        self.assertIn("VF3X6H", app.whatsapp_reply_text("CODE"))
+        self.assertNotIn("VF3X6H", app.whatsapp_reply_text("I want an AI course"))
+    def test_whatsapp_webhook_demo_send(self):
+        sent = []
+        orig = app.send_whatsapp
+        app.send_whatsapp = lambda to, text: sent.append((to, text)) or {"ok": True}
+        try:
+            with app.app.test_client() as c:
+                r = c.post("/whatsapp/webhook", json={"entry": [{"changes": [{"value": {
+                    "messages": [{"from": "252907327475", "text": {"body": "Hi"}}]}}]}]})
+        finally:
+            app.send_whatsapp = orig
+        self.assertEqual(r.status_code, 200); self.assertEqual(sent[0][0], "252907327475")

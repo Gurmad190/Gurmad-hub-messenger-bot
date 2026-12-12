@@ -56,6 +56,9 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 BOT_PROFILE = os.environ.get("BOT_PROFILE", "gurmad").strip().lower()
 PAGE_ID = os.environ.get("PAGE_ID", "")
 PAGE_PROFILE_ID = os.environ.get("PAGE_PROFILE_ID", "61596833717211")
+WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
 # Public lead-magnet code/link sent by DM when someone comments CODE.
 # These are public marketing values, not secrets; override in Render env.
 LEAD_CODE = os.environ.get("LEAD_CODE", "VF3X6H")
@@ -525,9 +528,87 @@ def handle_message(sender, text):
     return "Sorry, I don't have that answer right now.\n\n" + menu_text("en")
 
 
+
+# ---------------- WhatsApp channel (same Gurmad bot) ----------------
+
+def whatsapp_reply_text(text):
+    text = (text or "").strip()
+    low = text.lower()
+    lang = detect_language(text)
+    keyword, campaign = campaign_for_text(text)
+    if campaign:
+        return campaign
+    if low in ("hi", "hello", "salaam", "salaamu calaykum", "menu", "start"):
+        return welcome_text(lang) + "\n\n" + menu_text(lang)
+    if low.isdigit():
+        items = KNOWLEDGE.get("menu", [])
+        idx = int(low) - 1
+        if 0 <= idx < len(items):
+            item = items[idx]
+            return item.get("answer_so") if lang == "so" and item.get("answer_so") else item.get("answer_en", "")
+    for key, phrases in (("courses", ("ai course", "courses", "koorso")),
+                         ("business", ("business", "ganacsi")),
+                         ("whatsapp_bots", ("whatsapp bot", "whatsapp")),
+                         ("websites", ("website", "software", "web"))):
+        if any(ph in low for ph in phrases):
+            ans = service_answer(key, lang)
+            if ans:
+                return ans
+    ans = faq_answer(text, lang)
+    if ans:
+        return ans
+    return menu_text(lang)
+
+
+def send_whatsapp(to, text):
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        print(f"[whatsapp demo] to={to} text={text[:200]!r}")
+        return {"demo": True}
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    resp = requests.post(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
+                         json={"messaging_product": "whatsapp", "to": to,
+                               "type": "text", "text": {"body": text}}, timeout=20)
+    if not resp.ok:
+        print(f"[whatsapp send error] status={resp.status_code} body={resp.text[:1000]}")
+    resp.raise_for_status()
+    return resp.json()
+
+
+@app.route("/whatsapp/webhook", methods=["GET"])
+def verify_whatsapp_webhook():
+    mode = request.args.get("hub.mode")
+    token = request.args.get("hub.verify_token")
+    challenge = request.args.get("hub.challenge", "")
+    if mode == "subscribe" and WHATSAPP_VERIFY_TOKEN and token == WHATSAPP_VERIFY_TOKEN:
+        return challenge, 200
+    return "verification failed", 403
+
+
+@app.route("/whatsapp/webhook", methods=["POST"])
+def receive_whatsapp_webhook():
+    data = request.get_json(silent=True) or {}
+    errors = 0
+    for entry in data.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            for msg in value.get("messages", []):
+                sender = msg.get("from", "")
+                body = (msg.get("text") or {}).get("body", "")
+                print(f"[whatsapp] from={sender} text={body[:80]!r}")
+                if not sender or not body:
+                    continue
+                try:
+                    send_whatsapp(sender, whatsapp_reply_text(body))
+                except Exception as exc:
+                    print(f"[whatsapp error] {exc}")
+                    errors += 1
+    if errors:
+        return jsonify({"status": "error", "errors": errors}), 500
+    return jsonify({"status": "ok"}), 200
+
 @app.route("/", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "channel": "messenger", "profile": BOT_PROFILE, "demo_mode": not bool(PAGE_ACCESS_TOKEN)})
+    return jsonify({"status": "ok", "channel": "messenger", "profile": BOT_PROFILE, "demo_mode": not bool(PAGE_ACCESS_TOKEN), "whatsapp_configured": bool(WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID)})
 
 
 @app.route("/webhook", methods=["GET"])
