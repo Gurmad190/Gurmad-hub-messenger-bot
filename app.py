@@ -31,10 +31,15 @@ No secrets are stored in this file. Put them in a .env file.
 import json
 import os
 import re
+import secrets
 from datetime import datetime, timezone
 
 import requests
 from flask import Flask, jsonify, request
+from storage import (
+    claim_event, complete_event, get_campaign, register_campaign,
+    release_event, storage_status,
+)
 
 try:
     from dotenv import load_dotenv
@@ -50,6 +55,8 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 BOT_PROFILE = os.environ.get("BOT_PROFILE", "gurmad").strip().lower()
 PAGE_ID = os.environ.get("PAGE_ID", "")
+GRAPH_API_VERSION = os.environ.get("GRAPH_API_VERSION", "v27.0").strip()
+CAMPAIGN_API_TOKEN = os.environ.get("CAMPAIGN_API_TOKEN", "")
 # Public lead-magnet code/link sent by DM when someone comments CODE.
 # These are public marketing values, not secrets; override in Render env.
 LEAD_CODE = os.environ.get("LEAD_CODE", "VF3X6H")
@@ -223,7 +230,7 @@ def send_messenger(recipient_id, text):
         {"content_type": "text", "title": "Menu", "payload": "MENU"},
         {"content_type": "text", "title": "Talk to human", "payload": "HUMAN"},
     ]
-    url = "https://graph.facebook.com/v19.0/me/messages"
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
         "messaging_type": "RESPONSE",
@@ -244,9 +251,6 @@ def send_messenger(recipient_id, text):
     return resp.json()
 
 
-seen_comment_ids = set()
-seen_message_ids = set()
-
 def lead_dm_text():
     return (
         "Salaam! Waad ku mahadsan tahay comment-kaaga.\n\n"
@@ -258,42 +262,123 @@ def lead_dm_text():
     )
 
 def send_private_reply(comment_id, text):
-    """DM the commenter via Meta private replies (one per comment)."""
+    """Send the one-time Messenger private reply allowed for a Page comment."""
     if not PAGE_ACCESS_TOKEN:
         print(f"[DEMO private reply to comment {comment_id}] {text}")
         return {"demo": True}
-    url = f"https://graph.facebook.com/v19.0/{comment_id}/private_replies"
-    resp = requests.post(url, params={"access_token": PAGE_ACCESS_TOKEN},
-                         json={"message": text[:2000]}, timeout=20)
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{comment_id}/private_replies"
+    resp = requests.post(
+        url,
+        params={"access_token": PAGE_ACCESS_TOKEN},
+        json={"message": text[:2000]},
+        timeout=20,
+    )
     if not resp.ok:
         print(f"[private reply error] status={resp.status_code} body={resp.text[:1000]}")
     resp.raise_for_status()
     return resp.json()
 
+
+def send_public_comment_reply(comment_id, text):
+    """Publish a public reply under the triggering Facebook comment."""
+    if not PAGE_ACCESS_TOKEN:
+        print(f"[DEMO public reply to comment {comment_id}] {text}")
+        return {"demo": True}
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{comment_id}/comments"
+    resp = requests.post(
+        url,
+        params={"access_token": PAGE_ACCESS_TOKEN},
+        data={"message": text[:2000]},
+        timeout=20,
+    )
+    if not resp.ok:
+        print(f"[public comment reply error] status={resp.status_code} body={resp.text[:1000]}")
+    resp.raise_for_status()
+    return resp.json()
+
+
+def matching_keyword(text, keywords):
+    """Match a registered word or phrase as a whole term, ignoring case."""
+    candidate = (text or "").casefold()
+    for raw_keyword in keywords or []:
+        keyword = str(raw_keyword).strip()
+        if not keyword:
+            continue
+        pattern = r"(?<!\\w)" + re.escape(keyword.casefold()) + r"(?!\\w)"
+        if re.search(pattern, candidate):
+            return keyword
+    return None
+
+
+def process_comment_action(event_id, event_type, action, comment_id, text):
+    if not text or not claim_event(event_id, event_type):
+        return None
+    try:
+        result = action(comment_id, text)
+        complete_event(event_id)
+        return result
+    except Exception:
+        release_event(event_id)
+        raise
+
+
 def handle_feed_change(change):
-    """Comment CODE on a Page post -> automatic DM with link/code."""
+    """Match a comment only against keywords registered for its own post."""
     if change.get("field") != "feed":
         return None
     value = change.get("value", {}) or {}
-    print(f"[feed] item={value.get('item')} verb={value.get('verb')} "
-          f"from={(value.get('from') or {}).get('id')} "
-          f"message={(value.get('message') or '')[:80]!r} keys={sorted(value.keys())}")
-    if value.get("item") != "comment" or value.get("verb") != "add":
-        return None
-    comment_id = value.get("comment_id", "")
+    comment_id = str(value.get("comment_id") or "")
+    post_id = str(value.get("post_id") or "")
     message = (value.get("message") or "").strip()
     from_id = str((value.get("from") or {}).get("id", ""))
-    if not comment_id or comment_id in seen_comment_ids:
+    print(
+        f"[feed] item={value.get('item')} verb={value.get('verb')} "
+        f"post={post_id} comment={comment_id} from={from_id} "
+        f"message={message[:80]!r} keys={sorted(value.keys())}"
+    )
+    if value.get("item") != "comment" or value.get("verb") != "add":
+        return None
+    if not comment_id or not post_id:
+        print("[feed] ignored: missing comment_id or post_id")
         return None
     if PAGE_ID and from_id == str(PAGE_ID):
-        return None  # never DM ourselves for the Page's own comments
-    keyword, dm_text = campaign_for_text(message)
+        return None  # never respond to the Page's own comments
+
+    campaign = get_campaign(post_id)
+    if not campaign or not campaign.get("active", True):
+        return None
+    keyword = matching_keyword(message, campaign.get("keywords", []))
     if not keyword:
         return None
-    seen_comment_ids.add(comment_id)
-    result = send_private_reply(comment_id, dm_text)
-    print(f"[comment {keyword}] comment={comment_id} from={from_id} result={result}")
-    return result
+
+    results = {}
+    public_reply = (campaign.get("public_reply") or "").strip()
+    dm_text = (campaign.get("dm_text") or "").strip()
+
+    # Track the public reply and private reply independently. If one API call
+    # fails, Meta can retry that action without duplicating the successful one.
+    if public_reply:
+        results["public"] = process_comment_action(
+            f"comment:{comment_id}:public",
+            "comment_public_reply",
+            send_public_comment_reply,
+            comment_id,
+            public_reply,
+        )
+    if dm_text:
+        results["private"] = process_comment_action(
+            f"comment:{comment_id}:private",
+            "comment_private_reply",
+            send_private_reply,
+            comment_id,
+            dm_text,
+        )
+
+    print(
+        f"[campaign match] post={post_id} keyword={keyword!r} "
+        f"comment={comment_id} actions={list(results.keys())}"
+    )
+    return results
 
 def menu_text(lang):
     items = KNOWLEDGE.get("menu", [])
@@ -454,9 +539,62 @@ def handle_message(sender, text):
     return "Sorry, I don't have that answer right now.\n\n" + menu_text("en")
 
 
+@app.route("/api/campaigns", methods=["POST"])
+def create_or_update_campaign():
+    """Muse/approved publisher registers the keywords and replies for one Page post."""
+    if not CAMPAIGN_API_TOKEN:
+        return jsonify({"error": "Campaign registration is not configured"}), 503
+    supplied = request.headers.get("Authorization", "")
+    expected = f"Bearer {CAMPAIGN_API_TOKEN}"
+    if not secrets.compare_digest(supplied, expected):
+        return jsonify({"error": "Unauthorized"}), 401
+
+    payload = request.get_json(silent=True) or {}
+    post_id = str(payload.get("post_id") or "").strip()
+    keywords = payload.get("keywords")
+    dm_text = str(payload.get("dm_text") or "").strip()
+    public_reply = str(payload.get("public_reply") or "").strip()
+    active = payload.get("active", True)
+
+    if not post_id:
+        return jsonify({"error": "post_id is required"}), 400
+    if not isinstance(keywords, list) or not keywords or len(keywords) > 20:
+        return jsonify({"error": "keywords must be a list containing 1 to 20 words or phrases"}), 400
+    clean_keywords = []
+    for item in keywords:
+        keyword = str(item).strip()
+        if not keyword or len(keyword) > 80:
+            return jsonify({"error": "Each keyword must contain 1 to 80 characters"}), 400
+        if keyword.casefold() not in {value.casefold() for value in clean_keywords}:
+            clean_keywords.append(keyword)
+    if not dm_text or len(dm_text) > 2000:
+        return jsonify({"error": "dm_text is required and must be 2000 characters or fewer"}), 400
+    if len(public_reply) > 2000:
+        return jsonify({"error": "public_reply must be 2000 characters or fewer"}), 400
+    if not isinstance(active, bool):
+        return jsonify({"error": "active must be true or false"}), 400
+
+    campaign = register_campaign(
+        post_id=post_id,
+        keywords=clean_keywords,
+        dm_text=dm_text,
+        public_reply=public_reply,
+        active=active,
+    )
+    return jsonify({"status": "registered", "campaign": campaign}), 201
+
+
 @app.route("/", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "channel": "messenger", "profile": BOT_PROFILE, "demo_mode": not bool(PAGE_ACCESS_TOKEN)})
+    return jsonify({
+        "status": "ok",
+        "channel": "messenger",
+        "profile": BOT_PROFILE,
+        "demo_mode": not bool(PAGE_ACCESS_TOKEN),
+        "campaign_registration": bool(CAMPAIGN_API_TOKEN),
+        "storage": storage_status(),
+        "graph_api_version": GRAPH_API_VERSION,
+    })
 
 
 @app.route("/webhook", methods=["GET"])
@@ -489,11 +627,10 @@ def receive_webhook():
                 # Never reply to our own echo messages.
                 if message.get("is_echo"):
                     continue
-                mid = message.get("mid", "")
-                if mid:
-                    if mid in seen_message_ids:
-                        continue
-                    seen_message_ids.add(mid)
+                mid = str(message.get("mid") or "")
+                event_id = f"messenger:{mid}" if mid else ""
+                if event_id and not claim_event(event_id, "messenger_message"):
+                    continue
                 if event.get("postback"):
                     text = event["postback"].get("payload", "")
                 elif message.get("quick_reply"):
@@ -501,9 +638,16 @@ def receive_webhook():
                 else:
                     text = message.get("text", "")
                 if sender and text:
-                    print(f"[webhook] message from={sender} text={text[:80]!r}")
-                    reply = handle_message(sender, text)
-                    send_messenger(sender, reply)
+                    try:
+                        print(f"[webhook] message from={sender} text={text[:80]!r}")
+                        reply = handle_message(sender, text)
+                        send_messenger(sender, reply)
+                        if event_id:
+                            complete_event(event_id)
+                    except Exception:
+                        if event_id:
+                            release_event(event_id)
+                        raise
     except Exception as exc:
         print(f"[webhook error] {exc}")
     return jsonify({"status": "received"}), 200
