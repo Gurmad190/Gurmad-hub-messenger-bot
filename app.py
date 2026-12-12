@@ -628,15 +628,15 @@ def receive_webhook():
                 if message.get("is_echo"):
                     continue
                 mid = str(message.get("mid") or "")
-                event_id = f"messenger:{mid}" if mid else ""
-                if event_id and not claim_event(event_id, "messenger_message"):
-                    continue
                 if event.get("postback"):
                     text = event["postback"].get("payload", "")
                 elif message.get("quick_reply"):
                     text = message["quick_reply"].get("payload", "")
                 else:
                     text = message.get("text", "")
+                event_id = f"messenger:{mid}" if mid and sender and text else ""
+                if event_id and not claim_event(event_id, "messenger_message"):
+                    continue
                 if sender and text:
                     try:
                         print(f"[webhook] message from={sender} text={text[:80]!r}")
