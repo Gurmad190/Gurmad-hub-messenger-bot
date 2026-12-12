@@ -7,9 +7,15 @@ services:
     envVars:
       - key: BOT_PROFILE
         value: gurmad
+      - key: PAGE_ID
+        value: "1525513923969627"
       - key: VERIFY_TOKEN
         sync: false
       - key: PAGE_ACCESS_TOKEN
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: INQUIRY_WEBHOOK_URL
         sync: false
       - key: OPENAI_API_KEY
         sync: false

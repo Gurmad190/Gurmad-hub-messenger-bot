@@ -1,5 +1,5 @@
 """
-Gurmad Messenger Bot - starter version (NOT live yet).
+Gurmad Messenger Bot - live Gurmad Technology profile.
 
 This is the Messenger version of the Gurmad bot, NOT the WhatsApp bot.
 Messenger and WhatsApp are separate Meta products with separate
@@ -12,8 +12,8 @@ What this is:
   knowledge base only, so it never invents prices or dates.
 
 Profiles:
-  BOT_PROFILE=hub     -> Gurmad Educational Hub (the chosen Page)
-  BOT_PROFILE=gurmad  -> Gurmad Technology demo
+  BOT_PROFILE=gurmad  -> Gurmad Technology Page (live, default)
+  BOT_PROFILE=hub     -> Gurmad Educational Hub (legacy)
   BOT_PROFILE=school  -> Reusable template for a school in Garowe
                         (fill in knowledge/school.json first)
 
@@ -28,6 +28,8 @@ To go live you still need, with Yasin's approval:
 No secrets are stored in this file. Put them in a .env file.
 """
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -44,7 +46,10 @@ except ImportError:
 
 app = Flask(__name__)
 
-VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "gurmad-messenger-verify-change-me")
+VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "")
+APP_SECRET = os.environ.get("APP_SECRET", "")
+GRAPH_API_VERSION = os.environ.get("GRAPH_API_VERSION", "v21.0")
+INQUIRY_WEBHOOK_URL = os.environ.get("INQUIRY_WEBHOOK_URL", "")
 PAGE_ACCESS_TOKEN = os.environ.get("PAGE_ACCESS_TOKEN", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
@@ -87,11 +92,23 @@ def load_campaigns():
 
 CAMPAIGNS = load_campaigns()
 
-def campaign_for_text(text):
+def campaign_for_text(text, comment=False):
+    """Campaign keywords trigger only when they are the message itself.
+
+    Messenger: the whole message must be the keyword (e.g. "CODE").
+    Comments: the keyword must be the first word (e.g. "CODE please").
+    A keyword inside a sentence ("I want an AI course", "This AI is
+    great") must never hijack the conversation into a campaign DM.
+    """
     words = re.findall(r"[A-Za-z]+", (text or "").upper())
-    for word in words:
-        if word in CAMPAIGNS:
-            return word, CAMPAIGNS[word]
+    if not words:
+        return None, None
+    if comment:
+        if words[0] in CAMPAIGNS:
+            return words[0], CAMPAIGNS[words[0]]
+        return None, None
+    if len(words) == 1 and words[0] in CAMPAIGNS:
+        return words[0], CAMPAIGNS[words[0]]
     return None, None
 
 
@@ -114,6 +131,14 @@ def save_inquiry(sender, data):
     }
     with open(DATA_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    print(f"[inquiry] topic={record['topic']} human={record['human_handover']}")
+    if INQUIRY_WEBHOOK_URL:
+        # Durable copy outside Render's ephemeral disk (e.g. a sheet,
+        # database, or automation webhook the team controls).
+        try:
+            requests.post(INQUIRY_WEBHOOK_URL, json=record, timeout=10)
+        except Exception as exc:
+            print(f"[inquiry webhook error] {exc}")
     return record
 
 
@@ -223,7 +248,7 @@ def send_messenger(recipient_id, text):
         {"content_type": "text", "title": "Menu", "payload": "MENU"},
         {"content_type": "text", "title": "Talk to human", "payload": "HUMAN"},
     ]
-    url = "https://graph.facebook.com/v19.0/me/messages"
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
         "messaging_type": "RESPONSE",
@@ -262,7 +287,7 @@ def send_private_reply(comment_id, text):
     if not PAGE_ACCESS_TOKEN:
         print(f"[DEMO private reply to comment {comment_id}] {text}")
         return {"demo": True}
-    url = f"https://graph.facebook.com/v19.0/{comment_id}/private_replies"
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{comment_id}/private_replies"
     resp = requests.post(url, params={"access_token": PAGE_ACCESS_TOKEN},
                          json={"message": text[:2000]}, timeout=20)
     if not resp.ok:
@@ -287,11 +312,11 @@ def handle_feed_change(change):
         return None
     if PAGE_ID and from_id == str(PAGE_ID):
         return None  # never DM ourselves for the Page's own comments
-    keyword, dm_text = campaign_for_text(message)
+    keyword, dm_text = campaign_for_text(message, comment=True)
     if not keyword:
         return None
-    seen_comment_ids.add(comment_id)
     result = send_private_reply(comment_id, dm_text)
+    seen_comment_ids.add(comment_id)  # only after a successful send
     print(f"[comment {keyword}] comment={comment_id} from={from_id} result={result}")
     return result
 
@@ -376,61 +401,82 @@ def handle_message(sender, text):
     lang = detect_language(text)
     state = sessions.get(sender, {"step": "menu"})
 
-    keyword, dm_text = campaign_for_text(text)
-    if keyword:
-        return dm_text
-
-    if low in ("menu", "get_started", "hi", "hello", "salaam", "salaamu caleykum", "start", "0"):
-        # New flow Yasin asked for on 2026-10-28: welcome first, then
-        # service buttons, then capture short info after a service tap.
-        sessions[sender] = {"step": "menu", "qr": "services"}
-        return welcome_text(lang)
-
-    if low in service_topics():
-        # A service button tap: give the short service answer, then
-        # capture short info (name, then a short description).
-        answer = service_answer(low, lang)
-        topic = service_topics()[low]
-        sessions[sender] = {"step": "awaiting_name", "topic": topic}
-        if answer:
-            return (
-                f"{answer}\n\n"
-                "To follow up on this, please send your name."
-            )
-        return "Please send your name so the team can follow up."
-
-    if low == "other":
-        sessions[sender] = {"step": "awaiting_name", "topic": "Other"}
-        return "Please send your name and, next, a short description of what you need."
-
-    if low in ("human", "qof", "shaqaale", "agent", "talk to human", "la hadal qof"):
-        save_inquiry(sender, {"topic": "human_handover", "human_handover": True})
-        sessions[sender] = {"step": "menu"}
-        if lang == "so":
-            return "Waad ku mahadsan tahay. Qof ka tirsan kooxda ayaa kula soo xiriiri doona. Fadlan magacaaga iyo waxaad u baahan tahay noo soo dir."
-        return "Thank you. Someone from the team will reply to you here. Please send your name and what you need."
-
-    if state.get("step") == "awaiting_name":
-        state["name"] = text
-        state["step"] = "awaiting_details"
-        sessions[sender] = state
-        if lang == "so":
-            return "Mahadsanid. Hadda fadlan sharax waxaad u baahan tahay (koorso, adeeg, ama su'aal)."
-        return "Thanks. Now please describe what you need (course, service, or question)."
-    if state.get("step") == "awaiting_details":
+    # 1) An in-progress inquiry capture owns the message. A name or a
+    #    description containing AI/COURSE/BOT/WEB must be saved, never
+    #    hijacked into a campaign DM. "menu" cancels the capture.
+    if state.get("step") in ("awaiting_name", "awaiting_details") and low != "menu":
+        if state["step"] == "awaiting_name":
+            state["name"] = text
+            state["step"] = "awaiting_details"
+            sessions[sender] = state
+            if lang == "so":
+                return "Mahadsanid. Hadda fadlan sharax waxaad u baahan tahay (koorso, adeeg, ama su'aal)."
+            return "Thanks. Now please describe what you need (course, service, or question)."
         state["details"] = text
         save_inquiry(sender, state)
         sessions[sender] = {"step": "menu"}
+        if state.get("human_handover"):
+            if lang == "so":
+                return "Waad ku mahadsan tahay! Qof ka tirsan kooxda ayaa halkan kugu soo jawaabi doona."
+            return "Thank you! A person from the team will reply to you here."
         if lang == "so":
             return "Waad ku mahadsan tahay! Codsigaaga waa la diiwaangeliyay, kooxda ayaa kula soo xiriiri doonta."
         return "Thank you! Your request has been saved, and the team will get back to you."
 
+    # 2) Greeting / menu.
+    if low in ("menu", "get_started", "hi", "hello", "salaam", "salaamu caleykum", "start", "0"):
+        sessions[sender] = {"step": "menu", "qr": "services"}
+        return welcome_text(lang)
+
+    # 3) Human handover starts the same name/details capture, flagged.
+    if low in ("human", "qof", "shaqaale", "agent", "talk to human", "la hadal qof"):
+        sessions[sender] = {"step": "awaiting_name", "topic": "human_handover",
+                            "human_handover": True}
+        if lang == "so":
+            return "Waad ku mahadsan tahay. Qof ka tirsan kooxda ayaa kula soo xiriiri doona. Fadlan magacaaga soo dir."
+        return "Thank you. Someone from the team will reply to you here. Please send your name."
+
+    # 4) Service buttons and typed service phrases.
+    service_key = low if low in service_topics() else None
+    if service_key is None and BOT_PROFILE == "gurmad":
+        phrase_map = [
+            (("ai course", "ai courses", "koorso"), "courses"),
+            (("business solution", "business solutions"), "business"),
+            (("whatsapp bot", "messenger bot"), "whatsapp_bots"),
+            (("website", "web site", "software"), "websites"),
+        ]
+        for phrases, key in phrase_map:
+            if any(ph in low for ph in phrases):
+                service_key = key
+                break
+    if service_key:
+        answer = service_answer(service_key, lang)
+        topic = service_topics()[service_key]
+        sessions[sender] = {"step": "awaiting_name", "topic": topic}
+        name_prompt = ("Si aan kuula soo xiriirno, fadlan magacaaga soo dir."
+                       if lang == "so" else
+                       "To follow up on this, please send your name.")
+        return f"{answer}\n\n{name_prompt}" if answer else name_prompt
+
+    if low == "other":
+        sessions[sender] = {"step": "awaiting_name", "topic": "Other"}
+        if lang == "so":
+            return "Fadlan magacaaga soo dir, kadibna sharax kooban waxaad u baahan tahay."
+        return "Please send your name and, next, a short description of what you need."
+
+    # 5) Campaign keywords: exact single-word messages only.
+    keyword, dm_text = campaign_for_text(text)
+    if keyword:
+        return dm_text
+
+    # 6) Numbered menu, FAQs, optional AI, fallback.
     menu = KNOWLEDGE.get("menu", [])
     if low.isdigit() and 1 <= int(low) <= len(menu):
         choice = menu[int(low) - 1]
         action = choice.get("action", "")
         if action == "human":
-            sessions[sender] = {"step": "awaiting_name"}
+            sessions[sender] = {"step": "awaiting_name", "topic": "human_handover",
+                                "human_handover": True}
             if lang == "so":
                 return "Fadlan magacaaga soo dir si qofku kula soo xiriiro."
             return "Please send your name so a person can get back to you."
@@ -471,41 +517,55 @@ def verify_webhook():
 
 @app.route("/webhook", methods=["POST"])
 def receive_webhook():
+    raw = request.get_data() or b""
+    if APP_SECRET:
+        signature = request.headers.get("X-Hub-Signature-256", "")
+        expected = "sha256=" + hmac.new(
+            APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            print("[webhook] rejected: bad signature")
+            return jsonify({"status": "forbidden"}), 403
+    else:
+        print("[security] APP_SECRET not set - webhook signature not verified")
     data = request.get_json(silent=True) or {}
-    # Messenger sends object=page for Page messages. Ignore anything else.
     if data.get("object") != "page":
         return jsonify({"status": "ignored"}), 200
-    try:
-        for entry in data.get("entry", []):
-            print(f"[webhook] entry keys={sorted(entry.keys())}")
-            for change in entry.get("changes", []):
+    errors = 0
+    for entry in data.get("entry", []):
+        for change in entry.get("changes", []):
+            try:
                 handle_feed_change(change)
-            # Real conversations may arrive on the standby channel when the
-            # Page Inbox is primary receiver; handle both, deduped by mid.
-            events = list(entry.get("messaging", [])) + list(entry.get("standby", []))
-            for event in events:
-                sender = event.get("sender", {}).get("id", "")
-                message = event.get("message", {})
-                # Never reply to our own echo messages.
-                if message.get("is_echo"):
-                    continue
-                mid = message.get("mid", "")
-                if mid:
-                    if mid in seen_message_ids:
-                        continue
-                    seen_message_ids.add(mid)
-                if event.get("postback"):
-                    text = event["postback"].get("payload", "")
-                elif message.get("quick_reply"):
-                    text = message["quick_reply"].get("payload", "")
-                else:
-                    text = message.get("text", "")
-                if sender and text:
-                    print(f"[webhook] message from={sender} text={text[:80]!r}")
+            except Exception as exc:
+                errors += 1
+                print(f"[feed error] {exc}")
+        events = list(entry.get("messaging", [])) + list(entry.get("standby", []))
+        for event in events:
+            sender = event.get("sender", {}).get("id", "")
+            message = event.get("message", {})
+            if message.get("is_echo"):
+                continue
+            mid = message.get("mid", "")
+            if mid and mid in seen_message_ids:
+                continue
+            if event.get("postback"):
+                text = event["postback"].get("payload", "")
+            elif message.get("quick_reply"):
+                text = message["quick_reply"].get("payload", "")
+            else:
+                text = message.get("text", "")
+            if sender and text:
+                try:
                     reply = handle_message(sender, text)
                     send_messenger(sender, reply)
-    except Exception as exc:
-        print(f"[webhook error] {exc}")
+                    if mid:
+                        seen_message_ids.add(mid)  # only after success
+                except Exception as exc:
+                    errors += 1
+                    print(f"[webhook error] {exc}")
+    if errors:
+        # Non-200 makes Meta retry; dedupe above prevents double replies
+        # for the events that already succeeded.
+        return jsonify({"status": "error", "errors": errors}), 500
     return jsonify({"status": "received"}), 200
 
 

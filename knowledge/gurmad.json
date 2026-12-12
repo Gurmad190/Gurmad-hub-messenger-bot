@@ -16,8 +16,8 @@
       ]
     },
     {
-      "answer_en": "Gurmad Technology is based in Garowe, Puntland, Somalia. Website: https://gurmadtechnology.online, email: gurmad@gurmadtechnology.online.",
-      "answer_so": "Gurmad Technology waxay ku taallaa Garowe, Puntland, Somalia. Website: https://gurmadtechnology.online, email: gurmad@gurmadtechnology.online.",
+      "answer_en": "Gurmad Technology is based in Garowe, Puntland, Somalia. WhatsApp: +252 907 327 475, email: gurmad@gurmadtechnology.online.",
+      "answer_so": "Gurmad Technology waxay ku taallaa Garowe, Puntland, Somalia. WhatsApp: +252 907 327 475, email: gurmad@gurmadtechnology.online.",
       "keywords": [
         "where",
         "location",
@@ -28,20 +28,21 @@
       ]
     },
     {
-      "answer_en": "AI Mastery: Tools, Agents & Intelligent Systems is an intensive 8-week program, 8-10 hours per week, from beginner to building practical AI workflows, connected applications, and simple AI agents. Graduation requires 70%, including a functional capstone.",
-      "answer_so": "AI Mastery waa barnaamij 8 toddobaad ah, 8-10 saacadood toddobaadkii, laga bilaabo bilowga ilaa dhisidda AI workflows, applications iyo agents. Qalin-jabintu waxay u baahan tahay 70%.",
+      "answer_en": "Gurmad AI Academy Course 01: AI Foundations & Productivity — 9 modules, 36 lessons, 6 weeks, for beginners. ChatGPT, prompt engineering, applied AI tools, AI productivity, AI agents and automation, finishing with a Personal AI Workspace project. Certificate: Gurmad AI Foundations & Productivity (70% pass). For price and start date, send your name and WhatsApp number.",
+      "answer_so": "Gurmad AI Academy Course 01: Aasaaska AI-ga iyo Adeegsigiisa Shaqada — 9 module, 36 cashar, 6 toddobaad, bilowga loogu talagalay. ChatGPT, prompt engineering, qalabka AI-ga, AI agents iyo automation, mashruuca Personal AI Workspace. Shahaado: Gurmad AI Foundations & Productivity (70% gudbid). Qiimaha iyo taariikhda bilowga, soo dir magacaaga iyo WhatsApp-kaaga.",
       "keywords": [
-        "ai mastery",
-        "mastery",
+        "ai academy",
+        "course 01",
         "course",
         "koorso",
         "training",
-        "tababar"
+        "tababar",
+        "chatgpt"
       ]
     },
     {
-      "answer_en": "You can reach Gurmad Technology at https://gurmadtechnology.online or gurmad@gurmadtechnology.online. Or type 'human' here and the team will reply here.",
-      "answer_so": "Waxaad la xiriiri kartaa Gurmad Technology: https://gurmadtechnology.online ama gurmad@gurmadtechnology.online. Ama qor 'human' halkan, kooxda ayaa halkan kugu soo jawaabi doonta.",
+      "answer_en": "You can reach Gurmad Technology on WhatsApp +252 907 327 475 or email gurmad@gurmadtechnology.online. Or type 'human' here and the team will reply here.",
+      "answer_so": "Waxaad la xiriiri kartaa Gurmad Technology WhatsApp +252 907 327 475 ama email gurmad@gurmadtechnology.online. Ama qor 'human' halkan, kooxda ayaa halkan kugu soo jawaabi doonta.",
       "keywords": [
         "contact",
         "email",
@@ -55,8 +56,8 @@
   "menu": [
     {
       "action": "answer",
-      "answer_en": "Our flagship course is AI Mastery: Tools, Agents & Intelligent Systems, an intensive 8-week program, 8-10 hours per week, from beginner level to building practical AI workflows, connected applications, and simple AI agents. Graduation requires 70%, including a functional capstone. Other courses include AI Essentials for Office Teams, No-Code / Low-Code Automation, AI Agents for Builders, Business AI Adoption for Leaders, and Digital Marketing Mastery. For current prices and start dates, please contact the team.",
-      "answer_so": "Koorsooyinkayaga ugu muhiimsan waa AI Mastery: Tools, Agents & Intelligent Systems, barnaamij 8 toddobaad ah, 8-10 saacadood toddobaadkii, laga bilaabo heerka bilowga ilaa dhisidda AI workflows, applications iyo agents fudud. Qalin-jabintu waxay u baahan tahay 70%, oo ay ku jirto capstone shaqeynaya. Koorsooyin kale waxaa ka mid ah AI Essentials, No-Code Automation, AI Agents for Builders, Business AI Adoption, iyo Digital Marketing Mastery. Qiimaha iyo taariikhda bilowga, fadlan la xiriir kooxda.",
+      "answer_en": "Gurmad AI Academy Course 01: AI Foundations & Productivity — 9 modules, 36 lessons, 6 weeks, for beginners. You learn ChatGPT, prompt engineering, applied AI tools, AI productivity, AI agents and automation, and finish with a Personal AI Workspace project. Certificate: Gurmad AI Foundations & Productivity (70% pass). For price and start date, send your name and WhatsApp number.",
+      "answer_so": "Gurmad AI Academy Course 01: Aasaaska AI-ga iyo Adeegsigiisa Shaqada — 9 module, 36 cashar, 6 toddobaad, bilowga loogu talagalay. Waxaad baranaysaa ChatGPT, prompt engineering, qalabka AI-ga, wax-soo-saarka shaqada, AI agents iyo automation, waxaadna ku dhamaynaysaa mashruuca Personal AI Workspace. Shahaado: Gurmad AI Foundations & Productivity (70% gudbid). Qiimaha iyo taariikhda bilowga, soo dir magacaaga iyo WhatsApp-kaaga.",
       "label": "Courses"
     },
     {
