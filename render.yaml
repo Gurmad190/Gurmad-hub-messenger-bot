@@ -13,6 +13,8 @@ services:
         sync: false
       - key: PAGE_ACCESS_TOKEN
         sync: false
+      - key: PAGE_ID
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: CAMPAIGN_API_TOKEN
