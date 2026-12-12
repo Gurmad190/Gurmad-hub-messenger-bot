@@ -650,6 +650,9 @@ def receive_webhook():
                         raise
     except Exception as exc:
         print(f"[webhook error] {exc}")
+        # Return a retryable response when an action fails. Successfully
+        # completed sub-actions remain deduplicated in the database.
+        return jsonify({"status": "error"}), 500
     return jsonify({"status": "received"}), 200
 
 
