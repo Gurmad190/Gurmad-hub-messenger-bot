@@ -359,27 +359,36 @@ def handle_feed_change(change):
 
     # Track the public reply and private reply independently. If one API call
     # fails, Meta can retry that action without duplicating the successful one.
+    errors = []
     if public_reply:
-        results["public"] = process_comment_action(
-            f"comment:{comment_id}:public",
-            "comment_public_reply",
-            send_public_comment_reply,
-            comment_id,
-            public_reply,
-        )
+        try:
+            results["public"] = process_comment_action(
+                f"comment:{comment_id}:public",
+                "comment_public_reply",
+                send_public_comment_reply,
+                comment_id,
+                public_reply,
+            )
+        except Exception as exc:
+            errors.append(f"public reply failed: {exc}")
     if dm_text:
-        results["private"] = process_comment_action(
-            f"comment:{comment_id}:private",
-            "comment_private_reply",
-            send_private_reply,
-            comment_id,
-            dm_text,
-        )
+        try:
+            results["private"] = process_comment_action(
+                f"comment:{comment_id}:private",
+                "comment_private_reply",
+                send_private_reply,
+                comment_id,
+                dm_text,
+            )
+        except Exception as exc:
+            errors.append(f"private reply failed: {exc}")
 
     print(
         f"[campaign match] post={post_id} keyword={keyword!r} "
         f"comment={comment_id} actions={list(results.keys())}"
     )
+    if errors:
+        raise RuntimeError("; ".join(errors))
     return results
 
 def menu_text(lang):
