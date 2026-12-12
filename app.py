@@ -55,6 +55,7 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 BOT_PROFILE = os.environ.get("BOT_PROFILE", "gurmad").strip().lower()
 PAGE_ID = os.environ.get("PAGE_ID", "")
+PAGE_PROFILE_ID = os.environ.get("PAGE_PROFILE_ID", "61596833717211")
 # Public lead-magnet code/link sent by DM when someone comments CODE.
 # These are public marketing values, not secrets; override in Render env.
 LEAD_CODE = os.environ.get("LEAD_CODE", "VF3X6H")
@@ -295,6 +296,23 @@ def send_private_reply(comment_id, text):
     resp.raise_for_status()
     return resp.json()
 
+def fetch_comment(comment_id):
+    """Meta feed webhooks may omit the comment text; read it back.
+
+    Returns (message, from_id). Raises on Graph failure so the webhook
+    returns 500 and Meta retries instead of the DM being lost.
+    """
+    if not PAGE_ACCESS_TOKEN:
+        return "", ""
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{comment_id}"
+    resp = requests.get(url, params={"access_token": PAGE_ACCESS_TOKEN,
+                                     "fields": "message,from"}, timeout=20)
+    if not resp.ok:
+        print(f"[comment fetch error] status={resp.status_code} body={resp.text[:1000]}")
+    resp.raise_for_status()
+    data = resp.json()
+    return (data.get("message") or "").strip(), str((data.get("from") or {}).get("id", ""))
+
 def handle_feed_change(change):
     """Comment CODE on a Page post -> automatic DM with link/code."""
     if change.get("field") != "feed":
@@ -310,7 +328,14 @@ def handle_feed_change(change):
     from_id = str((value.get("from") or {}).get("id", ""))
     if not comment_id or comment_id in seen_comment_ids:
         return None
-    if PAGE_ID and from_id == str(PAGE_ID):
+    if not message:
+        # Live Meta payloads arrive without 'message' (verified in
+        # Render logs 2026-12-12): fetch the comment text by ID.
+        message, fetched_from = fetch_comment(comment_id)
+        print(f"[feed] fetched comment={comment_id} message={message[:80]!r}")
+        if fetched_from:
+            from_id = fetched_from
+    if from_id and from_id in (str(PAGE_ID), str(PAGE_PROFILE_ID)):
         return None  # never DM ourselves for the Page's own comments
     keyword, dm_text = campaign_for_text(message, comment=True)
     if not keyword:

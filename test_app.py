@@ -58,3 +58,29 @@ class BotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FeedFetchTests(unittest.TestCase):
+    def setUp(self):
+        app.sessions.clear(); app.seen_comment_ids.clear()
+    def test_missing_message_fetched_then_dm(self):
+        orig_fetch, orig_send = app.fetch_comment, app.send_private_reply
+        app.fetch_comment = lambda cid: ("CODE", "999")
+        sent = []
+        app.send_private_reply = lambda cid, text: sent.append((cid, text)) or {"ok": True}
+        try:
+            r = app.handle_feed_change({"field": "feed", "value": {
+                "item": "comment", "verb": "add", "comment_id": "y1",
+                "from": {"id": "29411606031839019"}}})
+        finally:
+            app.fetch_comment, app.send_private_reply = orig_fetch, orig_send
+        self.assertEqual(r, {"ok": True}); self.assertIn("VF3X6H", sent[0][1])
+    def test_fetched_own_page_comment_ignored(self):
+        orig_fetch = app.fetch_comment
+        app.fetch_comment = lambda cid: ("CODE", "61596833717211")
+        try:
+            r = app.handle_feed_change({"field": "feed", "value": {
+                "item": "comment", "verb": "add", "comment_id": "y2",
+                "from": {"id": "29411606031839019"}}})
+        finally:
+            app.fetch_comment = orig_fetch
+        self.assertIsNone(r)
