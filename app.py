@@ -574,6 +574,29 @@ def send_whatsapp(to, text):
     return resp.json()
 
 
+def send_whatsapp_list(to, lang="en"):
+    """Interactive list menu (WhatsApp buttons/list) for services."""
+    items = KNOWLEDGE.get("menu", [])[:10]
+    rows = [{"id": f"menu_{i+1}", "title": item["label"][:24]} for i, item in enumerate(items)]
+    payload = {"messaging_product": "whatsapp", "to": to, "type": "interactive",
+               "interactive": {"type": "list",
+                               "header": {"type": "text", "text": "Gurmad Technology"},
+                               "body": {"text": welcome_text(lang)},
+                               "footer": {"text": "Technology made practical"},
+                               "action": {"button": "Choose service" if lang != "so" else "Dooro adeeg",
+                                          "sections": [{"title": "Services", "rows": rows}]}}}
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        print(f"[whatsapp demo list] to={to} rows={len(rows)}")
+        return {"demo": True}
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    resp = requests.post(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
+                         json=payload, timeout=20)
+    if not resp.ok:
+        print(f"[whatsapp list error] status={resp.status_code} body={resp.text[:1000]}")
+    resp.raise_for_status()
+    return resp.json()
+
+
 @app.route("/whatsapp/webhook", methods=["GET"])
 def verify_whatsapp_webhook():
     mode = request.args.get("hub.mode")
@@ -594,11 +617,20 @@ def receive_whatsapp_webhook():
             for msg in value.get("messages", []):
                 sender = msg.get("from", "")
                 body = (msg.get("text") or {}).get("body", "")
+                interactive = msg.get("interactive") or {}
+                reply = interactive.get("list_reply") or interactive.get("button_reply") or {}
+                if reply.get("id", "").startswith("menu_"):
+                    body = reply["id"].split("_", 1)[1]
+                elif reply.get("title"):
+                    body = reply["title"]
                 print(f"[whatsapp] from={sender} text={body[:80]!r}")
                 if not sender or not body:
                     continue
                 try:
-                    send_whatsapp(sender, whatsapp_reply_text(body))
+                    if body.strip().lower() in ("hi", "hello", "salaam", "menu", "start"):
+                        send_whatsapp_list(sender, detect_language(body))
+                    else:
+                        send_whatsapp(sender, whatsapp_reply_text(body))
                 except Exception as exc:
                     print(f"[whatsapp error] {exc}")
                     errors += 1

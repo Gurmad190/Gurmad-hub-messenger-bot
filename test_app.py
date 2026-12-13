@@ -97,7 +97,25 @@ class WhatsAppTests(unittest.TestCase):
         try:
             with app.app.test_client() as c:
                 r = c.post("/whatsapp/webhook", json={"entry": [{"changes": [{"value": {
-                    "messages": [{"from": "252907327475", "text": {"body": "Hi"}}]}}]}]})
+                    "messages": [{"from": "252907327475", "text": {"body": "CODE"}}]}}]}]})
         finally:
             app.send_whatsapp = orig
         self.assertEqual(r.status_code, 200); self.assertEqual(sent[0][0], "252907327475")
+
+class WhatsAppListTests(unittest.TestCase):
+    def test_greeting_sends_list_and_tap_answers(self):
+        lists, texts = [], []
+        orig_l, orig_t = app.send_whatsapp_list, app.send_whatsapp
+        app.send_whatsapp_list = lambda to, lang="en": lists.append(to) or {"ok": True}
+        app.send_whatsapp = lambda to, text: texts.append(text) or {"ok": True}
+        try:
+            with app.app.test_client() as c:
+                c.post("/whatsapp/webhook", json={"entry": [{"changes": [{"value": {
+                    "messages": [{"from": "252907327475", "text": {"body": "Hi"}}]}}]}]})
+                c.post("/whatsapp/webhook", json={"entry": [{"changes": [{"value": {
+                    "messages": [{"from": "252907327475", "type": "interactive",
+                                  "interactive": {"type": "list_reply",
+                                                  "list_reply": {"id": "menu_1", "title": "Courses"}}}]}}]}]})
+        finally:
+            app.send_whatsapp_list, app.send_whatsapp = orig_l, orig_t
+        self.assertEqual(lists, ["252907327475"]); self.assertIn("Course 01", texts[0])
