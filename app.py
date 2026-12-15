@@ -204,7 +204,7 @@ def welcome_text(lang):
     if BOT_PROFILE == "gurmad":
         if lang == "so":
             return (
-                "Ku soo dhawoow Gurmad Technology! ⭐ Technology made practical\n\n"
+                "Wa calaykum salaam! Ku soo dhawoow Gurmad Technology ⭐\n\n"
                 "Waxaan bixinnaa tababar AI, xalal ganacsi, WhatsApp bots, "
                 "websites iyo software, dugsiyada, isbitaalada iyo "
                 "ganacsiyada yaryar.\n\n"
@@ -531,14 +531,21 @@ def handle_message(sender, text):
 
 # ---------------- WhatsApp channel (same Gurmad bot) ----------------
 
+GREETINGS = {
+    "asc", "asalaamu calaykum", "assalaamu calaykum", "salaamu calaykum",
+    "asalamu alaikum", "assalamu alaikum", "salaam", "salam", "hi",
+    "hello", "hey", "menu", "start", "bilow",
+}
+
+
 def whatsapp_reply_text(text):
     text = (text or "").strip()
     low = text.lower()
-    lang = detect_language(text)
+    lang = "so"  # WhatsApp channel is Somali-first (Yasin, 2026-12-16)
     keyword, campaign = campaign_for_text(text)
     if campaign:
         return campaign
-    if low in ("hi", "hello", "salaam", "salaamu calaykum", "menu", "start"):
+    if low in GREETINGS:
         return welcome_text(lang) + "\n\n" + menu_text(lang)
     if low.isdigit():
         items = KNOWLEDGE.get("menu", [])
@@ -577,14 +584,14 @@ def send_whatsapp(to, text):
 def send_whatsapp_list(to, lang="en"):
     """Interactive list menu (WhatsApp buttons/list) for services."""
     items = KNOWLEDGE.get("menu", [])[:10]
-    rows = [{"id": f"menu_{i+1}", "title": item["label"][:24]} for i, item in enumerate(items)]
+    rows = [{"id": f"menu_{i+1}", "title": (item.get("label_so") if lang == "so" else item["label"])[:24]} for i, item in enumerate(items)]
     payload = {"messaging_product": "whatsapp", "to": to, "type": "interactive",
                "interactive": {"type": "list",
                                "header": {"type": "text", "text": "Gurmad Technology"},
                                "body": {"text": welcome_text(lang)},
                                "footer": {"text": "Technology made practical"},
                                "action": {"button": "Choose service" if lang != "so" else "Dooro adeeg",
-                                          "sections": [{"title": "Services", "rows": rows}]}}}
+                                          "sections": [{"title": "Adeegyada" if lang == "so" else "Services", "rows": rows}]}}}
     if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
         print(f"[whatsapp demo list] to={to} rows={len(rows)}")
         return {"demo": True}
@@ -627,8 +634,8 @@ def receive_whatsapp_webhook():
                 if not sender or not body:
                     continue
                 try:
-                    if body.strip().lower() in ("hi", "hello", "salaam", "menu", "start"):
-                        send_whatsapp_list(sender, detect_language(body))
+                    if body.strip().lower().strip("!.") in GREETINGS:
+                        send_whatsapp_list(sender, "so")
                     else:
                         send_whatsapp(sender, whatsapp_reply_text(body))
                 except Exception as exc:

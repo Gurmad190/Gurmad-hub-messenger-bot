@@ -58,33 +58,39 @@
       "action": "answer",
       "answer_en": "Gurmad AI Academy Course 01: AI Foundations & Productivity — 9 modules, 36 lessons, 6 weeks, for beginners. You learn ChatGPT, prompt engineering, applied AI tools, AI productivity, AI agents and automation, and finish with a Personal AI Workspace project. Certificate: Gurmad AI Foundations & Productivity (70% pass). For price and start date, send your name and WhatsApp number.",
       "answer_so": "Gurmad AI Academy Course 01: Aasaaska AI-ga iyo Adeegsigiisa Shaqada — 9 module, 36 cashar, 6 toddobaad, bilowga loogu talagalay. Waxaad baranaysaa ChatGPT, prompt engineering, qalabka AI-ga, wax-soo-saarka shaqada, AI agents iyo automation, waxaadna ku dhamaynaysaa mashruuca Personal AI Workspace. Shahaado: Gurmad AI Foundations & Productivity (70% gudbid). Qiimaha iyo taariikhda bilowga, soo dir magacaaga iyo WhatsApp-kaaga.",
-      "label": "Courses"
+      "label": "Courses",
+      "label_so": "Koorsooyinka AI"
     },
     {
       "action": "answer",
       "answer_en": "Gurmad Technology builds practical AI and digital solutions for schools, hospitals, and small businesses: AI training, digital transformation, business software, and automation. Tell us your business type and the problem you want to solve, and the team will suggest a practical first step.",
       "answer_so": "Gurmad Technology waxay dhistaa xalal AI iyo digital ah oo loogu talagalay dugsiyada, isbitaalada, iyo ganacsiyada yaryar: tababar AI, digital transformation, software ganacsi, iyo automation. Noo sheeg nooca ganacsigaaga iyo dhibaatada aad rabto inaad xalliso.",
-      "label": "Business solutions"
+      "label": "Business solutions",
+      "label_so": "Xalalka Ganacsiga"
     },
     {
       "action": "answer",
       "answer_en": "Yes, Gurmad builds WhatsApp bots that answer FAQs, take bookings and inquiries, and hand over to a human. A basic bot answers FAQs and takes inquiries; an advanced bot adds flows, bookings, and AI answers. Prices are confirmed with each client before quoting, so please ask the team for a current quote.",
       "answer_so": "Haa, Gurmad waxay dhistaa WhatsApp bots ka jawaaba su'aalaha caadiga ah, qaata ballamaha iyo codsiyada, kuna wareejiya qof. Bot aasaasi ah wuxuu ka jawaabaa FAQs; bot horumarsan wuxuu ku daraa flows, ballamo, iyo jawaabaha AI. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta ka hor inta aan la sheegin, fadlan weydii kooxda.",
-      "label": "WhatsApp bots for businesses"
+      "label": "WhatsApp bots for businesses",
+      "label_so": "WhatsApp Bots"
     },
     {
       "action": "answer",
       "answer_en": "Gurmad Technology builds websites and practical software for schools, hospitals and small businesses, including AI and business automation. Tell us what you need built and the problem it should solve, and the team will suggest a practical first step. Prices are confirmed with each client before quoting.",
       "answer_so": "Gurmad Technology waxay dhistaa websites iyo software wax ku ool ah oo loogu talagalay dugsiyada, isbitaalada iyo ganacsiyada yaryar, oo ay ku jiraan AI iyo business automation. Noo sheeg waxaad u baahan tahay in la dhiso iyo dhibaatada ay xallinayso, kooxda ayaa soo jeedin doonta tallaabo wax ku ool ah. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta ka hor inta aan la sheegin.",
-      "label": "Websites & Software"
+      "label": "Websites & Software",
+      "label_so": "Websites & Software"
     },
     {
       "action": "inquiry",
-      "label": "Make an inquiry"
+      "label": "Make an inquiry",
+      "label_so": "Codsi samee"
     },
     {
       "action": "human",
-      "label": "Talk to a human"
+      "label": "Talk to a human",
+      "label_so": "La hadal qof"
     }
   ],
   "website": "https://gurmadtechnology.online"
