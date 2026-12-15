@@ -245,11 +245,13 @@ def welcome_text(lang):
             return ("Ku soo dhawoow Gurmad Technology!\n\n"
                     "Waxaan bixinnaa xalal casri ah oo tiknoolajiyadeed, "
                     "kuwaas oo caawiya ganacsiyada iyo shakhsiyaadka.\n\n"
-                    "Sideen maanta kuu caawin karnaa?")
+                    "Sideen maanta kuu caawin karnaa?\n\n" + "\n".join(
+                        f"{i}. {so}" for i, (_k, _e, so, _a, _b) in enumerate(MENU6, 1)))
         return ("Welcome to Gurmad Technology!\n\n"
                 "We provide practical technology solutions for businesses "
                 "and individuals.\n\n"
-                "How can we help you today?")
+                "How can we help you today?\n\n" + "\n".join(
+                    f"{i}. {en}" for i, (_k, en, _s, _a, _b) in enumerate(MENU6, 1)))
     if lang == "so":
         return (
             "Ku soo dhawoow Gurmad Educational Hub! ⭐ Your Future, Our Guidance\n\n"
@@ -489,6 +491,8 @@ def handle_message(sender, text):
             return "Thanks. Now please describe what you need (course, service, or question)."
         state["details"] = text
         save_inquiry(sender, state)
+        notify_owner_lead("Messenger", sender, lang, state.get("topic", ""),
+                          state.get("name", ""), "", text)
         sessions[sender] = {"step": "menu", "lang": lang}
         if state.get("human_handover"):
             if lang == "so":
@@ -511,8 +515,13 @@ def handle_message(sender, text):
         key = low[4:]
         for k, _en, _so, ans_en, ans_so in MENU6:
             if k == key:
-                sessions[sender] = {"step": "menu", "qr": "services", "lang": lang}
-                return ans_so if lang == "so" else ans_en
+                if key == "website":
+                    sessions[sender] = {"step": "menu", "qr": "services", "lang": lang}
+                    return ans_so if lang == "so" else ans_en
+                sessions[sender] = {"step": "awaiting_name", "topic": _so if lang == "so" else _en, "lang": lang}
+                prompt = ("\n\nSi aan kuula soo xiriirno, fadlan magacaaga soo dir."
+                          if lang == "so" else "\n\nTo follow up, please send your name.")
+                return (ans_so if lang == "so" else ans_en) + prompt
 
     # 3) Human handover starts the same name/details capture, flagged.
     if low in ("human", "qof", "shaqaale", "agent", "talk to human", "la hadal qof"):
@@ -665,6 +674,19 @@ def send_whatsapp_list(to, lang="en"):
 
 
 whatsapp_lang = {}
+whatsapp_leads = {}
+OWNER_WHATSAPP = "252907327475"
+
+
+def notify_owner_lead(channel, sender, lang, topic, name, business, details):
+    text = ("🔔 Lead cusub / New lead — Gurmad Technology\n"
+            f"Channel: {channel}\nFrom: {sender}\nLanguage: {lang}\n"
+            f"Service: {topic}\nName: {name}\nBusiness: {business}\n"
+            f"Details: {details}")
+    try:
+        send_whatsapp(OWNER_WHATSAPP, text)
+    except Exception as exc:
+        print(f"[lead notify error] {exc}")
 
 
 def send_whatsapp_language_choice(to):
@@ -722,12 +744,38 @@ def receive_whatsapp_webhook():
                     continue
                 try:
                     low = body.strip().lower().strip("!.")
+                    lead = whatsapp_leads.get(sender)
+                    if lead and low not in GREETINGS:
+                        lang = whatsapp_lang.get(sender, "so")
+                        if lead["step"] == "name":
+                            lead["name"] = body; lead["step"] = "business"
+                            send_whatsapp(sender, "Magaca ganacsigaaga?" if lang == "so" else "Your business name? (or 'none')")
+                        elif lead["step"] == "business":
+                            lead["business"] = body; lead["step"] = "details"
+                            send_whatsapp(sender, "Sharax kooban mashruuca ama waxaad u baahan tahay:" if lang == "so" else "Briefly describe your project or what you need:")
+                        else:
+                            lead["details"] = body
+                            save_inquiry(sender, {"name": lead["name"], "topic": lead["topic"],
+                                                  "details": f"Business: {lead['business']} | {body}",
+                                                  "channel": "whatsapp"})
+                            notify_owner_lead("WhatsApp", sender, lang, lead["topic"],
+                                              lead["name"], lead["business"], body)
+                            whatsapp_leads.pop(sender, None)
+                            send_whatsapp(sender, "Waad ku mahadsan tahay! Macluumaadkaaga waa la diray kooxda Gurmad Technology, si dhakhso ah ayay kula soo xiriiri doonaan." if lang == "so" else "Thank you! Your details have been sent to the Gurmad Technology team, who will contact you soon.")
+                        continue
                     if reply_id in ("lang_so", "lang_en") or low in ("soomaali", "somali", "english", "ingiriisi"):
                         lang = "so" if reply_id == "lang_so" or low in ("soomaali", "somali") else "en"
                         whatsapp_lang[sender] = lang
                         send_whatsapp_list(sender, lang)
                     elif low in GREETINGS:
                         send_whatsapp_language_choice(sender)
+                    elif low.isdigit() and 1 <= int(low) <= len(MENU6):
+                        lang = whatsapp_lang.get(sender, "so")
+                        key, en, so, ans_en, ans_so = MENU6[int(low) - 1]
+                        send_whatsapp(sender, ans_so if lang == "so" else ans_en)
+                        if key != "website":
+                            whatsapp_leads[sender] = {"step": "name", "topic": so if lang == "so" else en}
+                            send_whatsapp(sender, "Si aan kuula soo xiriirno, fadlan magacaaga soo dir:" if lang == "so" else "To follow up, please send your name:")
                     else:
                         send_whatsapp(sender, whatsapp_reply_text(body, whatsapp_lang.get(sender, "so")))
                 except Exception as exc:
