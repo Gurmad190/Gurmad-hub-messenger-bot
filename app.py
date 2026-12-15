@@ -538,10 +538,9 @@ GREETINGS = {
 }
 
 
-def whatsapp_reply_text(text):
+def whatsapp_reply_text(text, lang="so"):
     text = (text or "").strip()
     low = text.lower()
-    lang = "so"  # WhatsApp channel is Somali-first (Yasin, 2026-12-16)
     keyword, campaign = campaign_for_text(text)
     if campaign:
         return campaign
@@ -604,6 +603,32 @@ def send_whatsapp_list(to, lang="en"):
     return resp.json()
 
 
+whatsapp_lang = {}
+
+
+def send_whatsapp_language_choice(to):
+    """First step: choose Somali or English (Yasin, 2026-12-16)."""
+    payload = {"messaging_product": "whatsapp", "to": to, "type": "interactive",
+               "interactive": {"type": "button",
+                               "header": {"type": "text", "text": "Gurmad Technology"},
+                               "body": {"text": "Wa calaykum salaam! Ku soo dhawoow Gurmad Technology ⭐\n\nFadlan dooro luqadda / Please choose your language:"},
+                               "footer": {"text": "Technology made practical"},
+                               "action": {"buttons": [
+                                   {"type": "reply", "reply": {"id": "lang_so", "title": "Soomaali"}},
+                                   {"type": "reply", "reply": {"id": "lang_en", "title": "English"}},
+                               ]}}}
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        print(f"[whatsapp demo language] to={to}")
+        return {"demo": True}
+    url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    resp = requests.post(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
+                         json=payload, timeout=20)
+    if not resp.ok:
+        print(f"[whatsapp language error] status={resp.status_code} body={resp.text[:1000]}")
+    resp.raise_for_status()
+    return resp.json()
+
+
 @app.route("/whatsapp/webhook", methods=["GET"])
 def verify_whatsapp_webhook():
     mode = request.args.get("hub.mode")
@@ -626,18 +651,24 @@ def receive_whatsapp_webhook():
                 body = (msg.get("text") or {}).get("body", "")
                 interactive = msg.get("interactive") or {}
                 reply = interactive.get("list_reply") or interactive.get("button_reply") or {}
-                if reply.get("id", "").startswith("menu_"):
-                    body = reply["id"].split("_", 1)[1]
+                reply_id = reply.get("id", "")
+                if reply_id.startswith("menu_"):
+                    body = reply_id.split("_", 1)[1]
                 elif reply.get("title"):
                     body = reply["title"]
                 print(f"[whatsapp] from={sender} text={body[:80]!r}")
                 if not sender or not body:
                     continue
                 try:
-                    if body.strip().lower().strip("!.") in GREETINGS:
-                        send_whatsapp_list(sender, "so")
+                    low = body.strip().lower().strip("!.")
+                    if reply_id in ("lang_so", "lang_en") or low in ("soomaali", "somali", "english", "ingiriisi"):
+                        lang = "so" if reply_id == "lang_so" or low in ("soomaali", "somali") else "en"
+                        whatsapp_lang[sender] = lang
+                        send_whatsapp_list(sender, lang)
+                    elif low in GREETINGS:
+                        send_whatsapp_language_choice(sender)
                     else:
-                        send_whatsapp(sender, whatsapp_reply_text(body))
+                        send_whatsapp(sender, whatsapp_reply_text(body, whatsapp_lang.get(sender, "so")))
                 except Exception as exc:
                     print(f"[whatsapp error] {exc}")
                     errors += 1
