@@ -200,25 +200,56 @@ def service_quick_replies():
     ]
 
 
+
+# --- Bilingual menu (Yasin spec, 2026-12-16), shared Messenger + WhatsApp ---
+CONTACT_EN = ("Contact Gurmad Technology:\n"
+              "Website: https://gurmadtechnology.online\n"
+              "Email: gurmad@gurmadtechnology.online\n"
+              "WhatsApp: +252 907 327 475\n"
+              "Direct: https://wa.me/252907327475\n\n"
+              "To request human assistance, send your name, business name, "
+              "the service you need and a short project description.")
+CONTACT_SO = ("La xiriir Gurmad Technology:\n"
+              "Website: https://gurmadtechnology.online\n"
+              "Email: gurmad@gurmadtechnology.online\n"
+              "WhatsApp: +252 907 327 475\n"
+              "Toos: https://wa.me/252907327475\n\n"
+              "Si aad qof u codsato, soo dir magacaaga, magaca ganacsigaaga, "
+              "adeegga aad u baahan tahay iyo sharax kooban oo mashruuca ah.")
+MENU6 = [
+    ("services", "Our Services", "Adeegyadayada",
+     "Our services: AI solutions & automation, website & software development, training & courses, WhatsApp/Messenger bots, and digital transformation for businesses and individuals. Tell us what you need and we will suggest a practical first step. Prices are confirmed with each client before quoting.",
+     "Adeegyadayada: xalalka AI iyo automation, website iyo software development, tababaro iyo koorsooyin, WhatsApp/Messenger bots, iyo digital transformation ganacsiyada iyo shakhsiyaadka. Noo sheeg waxaad u baahan tahay. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta ka hor inta aan la sheegin."),
+    ("ai", "AI Solutions & Automation", "Xalalka AI iyo Automation",
+     "We build practical AI solutions and automation: WhatsApp and Messenger bots, AI assistants, and business workflow automation for schools, hospitals and small businesses. Share your business type and the problem you want to solve.",
+     "Waxaan dhisnaa xalal AI iyo automation oo wax ku ool ah: WhatsApp iyo Messenger bots, AI assistants, iyo automation shaqada ganacsiga, dugsiyada, isbitaalada iyo ganacsiyada yaryar. Noo sheeg nooca ganacsigaaga iyo dhibaatada aad xallinayso."),
+    ("websites", "Website & Software Development", "Website iyo Software Development",
+     "We develop websites and practical software for schools, hospitals and small businesses, including AI and business automation. Tell us what you need built and the problem it should solve. Prices are confirmed with each client before quoting.",
+     "Waxaan dhisnaa websites iyo software wax ku ool ah oo loogu talagalay dugsiyada, isbitaalada iyo ganacsiyada yaryar, oo ay ku jiraan AI iyo business automation. Noo sheeg waxaad u baahan tahay in la dhiso. Qiimaha waxaa lala xaqiijiyaa macaamiil kasta."),
+    ("training", "Training & Courses", "Tababaro iyo Koorsooyin",
+     "Gurmad AI Academy Course 01: AI Foundations & Productivity - 9 modules, 36 lessons, 6 weeks, for beginners: ChatGPT, prompt engineering, applied AI tools, AI agents and automation, ending with a Personal AI Workspace project and certificate (70% pass). For price and start date, send your name and WhatsApp number.",
+     "Gurmad AI Academy Course 01: Aasaaska AI-ga iyo Adeegsigiisa Shaqada - 9 module, 36 cashar, 6 toddobaad, bilowga loogu talagalay: ChatGPT, prompt engineering, qalabka AI-ga, AI agents iyo automation, mashruuca Personal AI Workspace iyo shahaado (70% gudbid). Qiimaha iyo taariikhda bilowga, soo dir magacaaga iyo WhatsApp-kaaga."),
+    ("contact", "Contact Our Team", "La Xiriir Kooxdayada", CONTACT_EN, CONTACT_SO),
+    ("website", "Visit Our Website", "Booqo Website-kayaga",
+     "Visit our website: https://gurmadtechnology.online",
+     "Booqo website-kayaga: https://gurmadtechnology.online"),
+]
+BILINGUAL_WELCOME = ("Welcome to Gurmad Technology!\n"
+                     "Ku soo dhawoow Gurmad Technology!\n\n"
+                     "Please choose your preferred language.\n"
+                     "Fadlan dooro luqadda aad rabto.")
+
 def welcome_text(lang):
     if BOT_PROFILE == "gurmad":
         if lang == "so":
-            return (
-                "Wa calaykum salaam! Ku soo dhawoow Gurmad Technology ⭐\n\n"
-                "Waxaan bixinnaa tababar AI, xalal ganacsi, WhatsApp bots, "
-                "websites iyo software, dugsiyada, isbitaalada iyo "
-                "ganacsiyada yaryar.\n\n"
-                "Fadlan dooro adeeg hoose, ama taabo Other haddii aad u "
-                "baahan tahay wax kale."
-            )
-        return (
-            "Welcome to Gurmad Technology! ⭐ Technology made practical\n\n"
-            "We provide AI training, business solutions, WhatsApp bots, "
-            "websites and software for schools, hospitals and small "
-            "businesses.\n\n"
-            "Please choose a service below, or tap Other if you need "
-            "something else."
-        )
+            return ("Ku soo dhawoow Gurmad Technology!\n\n"
+                    "Waxaan bixinnaa xalal casri ah oo tiknoolajiyadeed, "
+                    "kuwaas oo caawiya ganacsiyada iyo shakhsiyaadka.\n\n"
+                    "Sideen maanta kuu caawin karnaa?")
+        return ("Welcome to Gurmad Technology!\n\n"
+                "We provide practical technology solutions for businesses "
+                "and individuals.\n\n"
+                "How can we help you today?")
     if lang == "so":
         return (
             "Ku soo dhawoow Gurmad Educational Hub! ⭐ Your Future, Our Guidance\n\n"
@@ -248,10 +279,26 @@ def send_messenger(recipient_id, text):
         return {"demo": True}
     state = sessions.get(recipient_id, {})
     qr = state.pop("qr", None)
-    quick_replies = service_quick_replies() if qr == "services" else [
-        {"content_type": "text", "title": "Menu", "payload": "MENU"},
-        {"content_type": "text", "title": "Talk to human", "payload": "HUMAN"},
-    ]
+    lang = state.get("lang", "en")
+    if qr == "language":
+        quick_replies = [
+            {"content_type": "text", "title": "🇬🇧 English", "payload": "LANG_EN"},
+            {"content_type": "text", "title": "🇸🇴 Soomaali", "payload": "LANG_SO"},
+        ]
+    elif qr == "services":
+        quick_replies = [
+            {"content_type": "text",
+             "title": (so if lang == "so" else en)[:20],
+             "payload": "SVC_" + key.upper()}
+            for key, en, so, _a, _b in MENU6
+        ]
+    else:
+        quick_replies = [
+            {"content_type": "text", "title": "Menu", "payload": "MENU"},
+            {"content_type": "text",
+             "title": "La hadal qof" if lang == "so" else "Talk to human",
+             "payload": "HUMAN"},
+        ]
     url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
@@ -426,8 +473,8 @@ def ai_answer(text, lang):
 def handle_message(sender, text):
     text = (text or "").strip()
     low = text.lower()
-    lang = detect_language(text)
     state = sessions.get(sender, {"step": "menu"})
+    lang = state.get("lang") or detect_language(text)
 
     # 1) An in-progress inquiry capture owns the message. A name or a
     #    description containing AI/COURSE/BOT/WEB must be saved, never
@@ -442,7 +489,7 @@ def handle_message(sender, text):
             return "Thanks. Now please describe what you need (course, service, or question)."
         state["details"] = text
         save_inquiry(sender, state)
-        sessions[sender] = {"step": "menu"}
+        sessions[sender] = {"step": "menu", "lang": lang}
         if state.get("human_handover"):
             if lang == "so":
                 return "Waad ku mahadsan tahay! Qof ka tirsan kooxda ayaa halkan kugu soo jawaabi doona."
@@ -451,10 +498,21 @@ def handle_message(sender, text):
             return "Waad ku mahadsan tahay! Codsigaaga waa la diiwaangeliyay, kooxda ayaa kula soo xiriiri doonta."
         return "Thank you! Your request has been saved, and the team will get back to you."
 
-    # 2) Greeting / menu.
-    if low in ("menu", "get_started", "hi", "hello", "salaam", "salaamu caleykum", "start", "0"):
-        sessions[sender] = {"step": "menu", "qr": "services"}
+    # 2) Language choice first, then greeting / menu.
+    if low in ("lang_en", "lang_so", "english", "soomaali", "somali"):
+        lang = "so" if low in ("lang_so", "soomaali", "somali") else "en"
+        sessions[sender] = {"step": "menu", "qr": "services", "lang": lang}
         return welcome_text(lang)
+    if low in ("menu", "get_started", "hi", "hello", "hey", "asc", "salaam",
+               "salaamu caleykum", "asalaamu calaykum", "start", "bilow", "0"):
+        sessions[sender] = {"step": "menu", "qr": "language"}
+        return BILINGUAL_WELCOME
+    if low.startswith("svc_"):
+        key = low[4:]
+        for k, _en, _so, ans_en, ans_so in MENU6:
+            if k == key:
+                sessions[sender] = {"step": "menu", "qr": "services", "lang": lang}
+                return ans_so if lang == "so" else ans_en
 
     # 3) Human handover starts the same name/details capture, flagged.
     if low in ("human", "qof", "shaqaale", "agent", "talk to human", "la hadal qof"):
@@ -547,11 +605,12 @@ def whatsapp_reply_text(text, lang="so"):
     if low in GREETINGS:
         return welcome_text(lang) + "\n\n" + menu_text(lang)
     if low.isdigit():
-        items = KNOWLEDGE.get("menu", [])
         idx = int(low) - 1
-        if 0 <= idx < len(items):
-            item = items[idx]
-            return item.get("answer_so") if lang == "so" and item.get("answer_so") else item.get("answer_en", "")
+        if 0 <= idx < len(MENU6):
+            _k, _en, _so, ans_en, ans_so = MENU6[idx]
+            return ans_so if lang == "so" else ans_en
+    if low in ("human", "qof", "la hadal qof", "talk to human", "contact", "xiriir"):
+        return CONTACT_SO if lang == "so" else CONTACT_EN
     for key, phrases in (("courses", ("ai course", "courses", "koorso")),
                          ("business", ("business", "ganacsi")),
                          ("whatsapp_bots", ("whatsapp bot", "whatsapp")),
@@ -582,8 +641,10 @@ def send_whatsapp(to, text):
 
 def send_whatsapp_list(to, lang="en"):
     """Interactive list menu (WhatsApp buttons/list) for services."""
-    items = KNOWLEDGE.get("menu", [])[:10]
-    rows = [{"id": f"menu_{i+1}", "title": (item.get("label_so") if lang == "so" else item["label"])[:24]} for i, item in enumerate(items)]
+    rows = [{"id": f"menu_{i+1}",
+             "title": (so if lang == "so" else en)[:24],
+             "description": (so if lang == "so" else en)[:72]}
+            for i, (_k, en, so, _a, _b) in enumerate(MENU6)]
     payload = {"messaging_product": "whatsapp", "to": to, "type": "interactive",
                "interactive": {"type": "list",
                                "header": {"type": "text", "text": "Gurmad Technology"},
@@ -611,11 +672,11 @@ def send_whatsapp_language_choice(to):
     payload = {"messaging_product": "whatsapp", "to": to, "type": "interactive",
                "interactive": {"type": "button",
                                "header": {"type": "text", "text": "Gurmad Technology"},
-                               "body": {"text": "Wa calaykum salaam! Ku soo dhawoow Gurmad Technology ⭐\n\nFadlan dooro luqadda / Please choose your language:"},
+                               "body": {"text": BILINGUAL_WELCOME},
                                "footer": {"text": "Technology made practical"},
                                "action": {"buttons": [
-                                   {"type": "reply", "reply": {"id": "lang_so", "title": "Soomaali"}},
-                                   {"type": "reply", "reply": {"id": "lang_en", "title": "English"}},
+                                   {"type": "reply", "reply": {"id": "lang_so", "title": "🇸🇴 Soomaali"}},
+                                   {"type": "reply", "reply": {"id": "lang_en", "title": "🇬🇧 English"}},
                                ]}}}
     if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
         print(f"[whatsapp demo language] to={to}")
