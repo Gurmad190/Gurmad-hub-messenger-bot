@@ -685,6 +685,25 @@ def notify_owner_lead(channel, sender, lang, topic, name, business, details):
             f"Details: {details}")
     try:
         send_whatsapp(OWNER_WHATSAPP, text)
+        print("[lead notify] free-form sent")
+        return
+    except Exception as exc:
+        print(f"[lead notify] free-form failed ({exc}); trying template")
+    # Outside Meta's 24h window free-form fails; approved utility
+    # template gurmad_lead_alert still delivers.
+    try:
+        url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+        params = [name or "-", topic or "-", str(sender), business or "-", details or "-"]
+        payload = {"messaging_product": "whatsapp", "to": OWNER_WHATSAPP,
+                   "type": "template",
+                   "template": {"name": "gurmad_lead_alert",
+                                "language": {"code": "en_US"},
+                                "components": [{"type": "body", "parameters": [
+                                    {"type": "text", "text": v[:500]} for v in params]}]}}
+        resp = requests.post(url, headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
+                             json=payload, timeout=20)
+        print(f"[lead notify] template status={resp.status_code}")
+        resp.raise_for_status()
     except Exception as exc:
         print(f"[lead notify error] {exc}")
 
