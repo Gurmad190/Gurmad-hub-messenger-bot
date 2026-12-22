@@ -683,14 +683,9 @@ def notify_owner_lead(channel, sender, lang, topic, name, business, details):
             f"Channel: {channel}\nFrom: {sender}\nLanguage: {lang}\n"
             f"Service: {topic}\nName: {name}\nBusiness: {business}\n"
             f"Details: {details}")
-    try:
-        send_whatsapp(OWNER_WHATSAPP, text)
-        print("[lead notify] free-form sent")
-        return
-    except Exception as exc:
-        print(f"[lead notify] free-form failed ({exc}); trying template")
-    # Outside Meta's 24h window free-form fails; approved utility
-    # template gurmad_lead_alert still delivers.
+    # Template first: free-form can be accepted by Meta then fail
+    # async outside the 24h window with no error (seen 22 Dec 2026),
+    # which silently lost a lead. Approved template delivers anytime.
     try:
         url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
         params = [name or "-", topic or "-", str(sender), business or "-", details or "-"]
@@ -704,9 +699,14 @@ def notify_owner_lead(channel, sender, lang, topic, name, business, details):
                              json=payload, timeout=20)
         print(f"[lead notify] template status={resp.status_code}")
         resp.raise_for_status()
+        return
+    except Exception as exc:
+        print(f"[lead notify] template failed ({exc}); trying free-form")
+    try:
+        send_whatsapp(OWNER_WHATSAPP, text)
+        print("[lead notify] free-form sent")
     except Exception as exc:
         print(f"[lead notify error] {exc}")
-
 
 def send_whatsapp_language_choice(to):
     """First step: choose Somali or English (Yasin, 2026-12-16)."""
